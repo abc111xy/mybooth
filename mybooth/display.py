@@ -44,11 +44,25 @@ def show_screen(screen, screentype, picture=None, *args):
             pygame.display.flip()
       elif screentype == "show":
             print("SHOW: load pic " + str(picture))
+            font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 100)
+            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
+            # picture
             background = pygame.image.load(picture)
-            background = pygame.transform.scale(background, (int(w/100*90),int(h/100*90)))
-            screen.blit(background, (int(w/100*10/2), 10))
+            background = pygame.transform.scale(background, (int(w/100*70),int(h/100*70)))
+            screen.blit(background, (int(w/100*30/2), 10))
+            # arrows
+            arrow = pygame.image.load("/home/pi/mybooth/images/arrow_white.png")
+            arrow = pygame.transform.scale(arrow, (130,130))
+            screen.blit(arrow, (200,h-150))
+            arrow = pygame.image.load("/home/pi/mybooth/images/arrow_down_white.png")
+            arrow = pygame.transform.scale(arrow, (130,130))
+            screen.blit(arrow, ((w//2)-(130/2),h-150))
+            # text
+            text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
+            screen.blit(text_main, ((20, int(h-260))))
+            text_main = font2.render("Foto runterladen",1,(255,255,255))
+            screen.blit(text_main, ((w//2, int(h-260))))
             pygame.display.flip()
-            time.sleep(10)
       else:
             print("undefinded screen")
                   

@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import time
+import pygame
 from mybooth.display import show_screen
 from mybooth.actions import action
 from mybooth.camera import cam
@@ -24,6 +26,8 @@ class StateMachine(object):
             show_screen(self.screen, "init")
             
         elif state == "main":
+            # allow user inputs from buttons
+            pygame.event.set_allowed(pygame.USEREVENT)
             self.active_state = "main"
             show_screen(self.screen, "main")
             
@@ -49,6 +53,8 @@ class StateMachine(object):
             #ftp_upload()
             
         elif state == "countdown":
+            # from now on block user inputs from buttons
+            pygame.event.set_blocked(pygame.USEREVENT)
             self.active_state = "countdown"
             show_screen(self.screen, "countdown")
             action(self.screen,"countdown",3)
@@ -57,8 +63,11 @@ class StateMachine(object):
             self.active_state = "qr_download"
             
         elif state == "show_pic":
+            # now allow user inputs from buttons
+            pygame.event.set_allowed(pygame.USEREVENT)
             self.active_state = "show_pic"
             show_screen(self.screen, "show", self.last_pic)
+            time.sleep(20)
             
         elif state == "error":
             self.active_state = "error"

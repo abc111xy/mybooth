@@ -15,11 +15,11 @@ def action(screen, action, *args):
             screen.blit(background, (0, 0))
             if x == 0:
                   countdown_number = font.render("Lächeln",1,(255,255,255))
-                  screen.blit(countdown_number, ((w-countdown_number.get_width())//2, (h-countdown_number.get_height()-20)//2))
+                  screen.blit(countdown_number, ((w-countdown_number.get_width())//2, (h-countdown_number.get_height()-100)//2))
                   pygame.display.flip()
             else:
                   countdown_number = font.render(str(x),1,(255,255,255))
-                  screen.blit(countdown_number, ((w-countdown_number.get_width())//2, (h-countdown_number.get_height())//2))
+                  screen.blit(countdown_number, ((w-countdown_number.get_width())//2, (h-countdown_number.get_height()-100)//2))
                   pygame.display.flip()
                   time.sleep(1)
   

@@ -10,12 +10,31 @@ def process_pic(path_to_pics, pic_file):
     while os.path.exists(pic_file) == False:
         time.sleep(.1)
 
+    # company logo
+    logo = Image.open(os.getcwd()+"/images/logo.jpg", 'r')
+    logo_w, logo_h = logo.size
+    logo = logo.convert("RGBA")
+    datas = logo.getdata()
+    newData = []
+    for item in datas:
+        if item[0] == 255 and item[1] == 255 and item[2] == 255:
+            newData.append((255, 255, 255, 10))
+        else:
+            newData.append(item)
+    logo.putdata(newData)
+    # picture
     img = Image.open(pic_file, 'r')
     img_w, img_h = img.size
-    background = Image.new('RGB', (img_w+50, img_h+150), (255, 255, 255))
+    # background
+    background = Image.new('RGB', (img_w+100, img_h+300), (255, 255, 255))
     bg_w, bg_h = background.size
-    offset = ((bg_w - img_w) // 2, (bg_h - img_h) // 2)
+    # offset of picture on background 
+    offset = ((bg_w - img_w) // 2, 50)
     background.paste(img, offset)
+    # offset of logo on background 
+    offset = (100, (bg_h - logo_h)-20)
+    background.paste(logo, offset)
+    # save new picture
     pic_time = datetime.datetime.now()
     if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
         os.makedirs(path_to_pics + pic_time.strftime("%d.%m.%y") + "/")
