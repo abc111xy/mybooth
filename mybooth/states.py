@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
+
+import os
 import time
 import pygame
+import shutil
 from mybooth.display import show_screen
 from mybooth.actions import action
 from mybooth.camera import cam
@@ -47,10 +50,6 @@ class StateMachine(object):
             self.active_state = "processing"
             show_screen(self.screen, "processing")
             self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic)
-            hashed_filename = gen_hash_filename(self.last_pic)
-            write_exif(self.last_pic, self.pic_nr, hashed_filename)
-            generate_qr_code("www.prinsenhof.de/~fotobox/"+hashed_filename,"./link.png")
-            #ftp_upload()
             
         elif state == "countdown":
             # from now on block user inputs from buttons
@@ -58,16 +57,38 @@ class StateMachine(object):
             self.active_state = "countdown"
             show_screen(self.screen, "countdown")
             action(self.screen,"countdown",3)
-            
+
+        elif state == "upload":  
+            self.active_state = "upload"
+            show_screen(self.screen, "upload")
+            # create hashed name
+            hashed_filename = gen_hash_filename(self.last_pic)
+            # add exif to picture
+            write_exif(self.last_pic, self.pic_nr, hashed_filename)
+            # generate upload file with hashed name
+            shutil.copyfile(self.last_pic, os.getcwd() + hashed_filename)
+            # generate download qr code
+            generate_qr_code("www.prinsenhof.de/~fotobox/"+hashed_filename,"./link.png")
+            # upload picture
+            if ftp_upload(os.getcwd() + hashed_filename,"","ftp.prinsenhof.de","fotobox","7jG3P\j5-!J3"):
+                # remove upload file    
+                os.remove(os.getcwd() + hashed_filename)
+                self.activate("qr_download")
+            else:
+                print("FTP: upload error")
+                # remove upload file    
+                os.remove(os.getcwd() + hashed_filename)
+                self.activate("main")
+              
         elif state == "qr_download":
             self.active_state = "qr_download"
+            show_screen(self.screen, "qr_download")
             
         elif state == "show_pic":
             # now allow user inputs from buttons
             pygame.event.set_allowed(pygame.USEREVENT)
             self.active_state = "show_pic"
             show_screen(self.screen, "show", self.last_pic)
-            time.sleep(20)
             
         elif state == "error":
             self.active_state = "error"

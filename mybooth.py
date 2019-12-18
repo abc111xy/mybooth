@@ -50,34 +50,33 @@ print(pygame.display.list_modes())
 
 # main loop
 while True:
-      for event in pygame.event.get():
-            print("Events:" + str(event))
-            if event.type == pygame.QUIT:
-                  sys.exit()
-            if (event.type == KEYDOWN and event.key == K_ESCAPE) or (event.type==USEREVENT and event.button==18):
-                  sys.exit()    
-            if event.type == KEYDOWN and event.key == K_f:
-                  pygame.display.toggle_fullscreen()
-                  w = pygame.display.Info().current_w
-                  h = pygame.display.Info().current_h
-                  w_w, h_w = pygame.display.get_surface().get_size()
-                  # compare screen and surface sizes to get fullscreen or window mode
-                  if w == w_w:
-                        pygame.mouse.set_visible(False)
-                  else:
-                        pygame.mouse.set_visible(True)
-            if sm.active_state == "main" and (event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==22):
-                  sm.activate("countdown")
-                  sm.activate("take_photo")
-                  sm.activate("processing")
-                  sm.activate("show_pic")
-                  sm.activate("main")
-                  
-            if (sm.active_state == "main" and event.type==USEREVENT and event.button==18):
-                  sm.activate("qr_download")
-                  
-      pygame.display.update()
-      fpsClock.tick(FPS)
+    for event in pygame.event.get():
+        print("EVENTS:" + str(event))
+        if event.type == pygame.QUIT:
+            sys.exit()
+        if (event.type == KEYDOWN and event.key == K_ESCAPE) or (event.type==USEREVENT and event.button==18):
+            sys.exit()    
+        if event.type == KEYDOWN and event.key == K_f:
+            pygame.display.toggle_fullscreen()
+            w = pygame.display.Info().current_w
+            h = pygame.display.Info().current_h
+            w_w, h_w = pygame.display.get_surface().get_size()
+            # compare screen and surface sizes to get fullscreen or window mode
+            if w == w_w:
+                pygame.mouse.set_visible(False)
+            else:
+                pygame.mouse.set_visible(True)
+        if (sm.active_state == "main" or sm.active_state == "init" or sm.active_state == "show_pic" or sm.active_state == "qr_download") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==22)):
+            sm.activate("countdown")
+            sm.activate("take_photo")
+            sm.activate("processing")
+            sm.activate("show_pic")
+              
+        if (sm.active_state == "show_pic" and event.type==USEREVENT and event.button==16):
+            sm.activate("upload")            
+              
+    pygame.display.update()
+    fpsClock.tick(FPS)
             
 # exit
 GPIO.cleanup() # Clean up

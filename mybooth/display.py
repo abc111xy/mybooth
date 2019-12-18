@@ -1,6 +1,7 @@
+import os
+import time
 import pygame
 from pygame.locals import*
-import time
 
           
 def show_screen(screen, screentype, picture=None, *args):
@@ -14,8 +15,10 @@ def show_screen(screen, screentype, picture=None, *args):
             arrow = pygame.image.load("/home/pi/mybooth/images/arrow_white.png")
             arrow = pygame.transform.scale(arrow, (200,200))
             screen.blit(arrow, (250,h-250))
-            text_main = font2.render("Foto aufnehmen",1,(255,255,255))
+            text_main = font2.render("Erstes Testbild aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
+            text_main = font2.render("und Fotobox + Beleuchtung einrichten",1,(255,255,255))
+            screen.blit(text_main, ((w-text_main.get_width())//2, (h+text_main.get_height())//2))
             pygame.display.flip()
       if screentype == "main":
             font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 120)
@@ -23,13 +26,8 @@ def show_screen(screen, screentype, picture=None, *args):
             arrow = pygame.image.load("/home/pi/mybooth/images/arrow_white.png")
             arrow = pygame.transform.scale(arrow, (200,200))
             screen.blit(arrow, (250,h-250))
-            arrow = pygame.image.load("/home/pi/mybooth/images/arrow_down_white.png")
-            arrow = pygame.transform.scale(arrow, (200,200))
-            screen.blit(arrow, (w//2,h-250))
             text_main = font2.render("Foto aufnehmen",1,(255,255,255))
-            screen.blit(text_main, ((50, int(h/100*60))))
-            text_main = font2.render("Foto runterladen",1,(255,255,255))
-            screen.blit(text_main, ((w//2, int(h/100*60))))
+            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             pygame.display.flip()
       elif screentype == "countdown":
             pass
@@ -61,6 +59,38 @@ def show_screen(screen, screentype, picture=None, *args):
             text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((20, int(h-260))))
             text_main = font2.render("Foto runterladen",1,(255,255,255))
+            screen.blit(text_main, ((w//2, int(h-260))))
+            pygame.display.flip()
+
+      elif screentype == "upload":
+            font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
+            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
+            background = pygame.image.load("/home/pi/mybooth/images/processing.png")
+            background = pygame.transform.scale(background, (w,h))
+            screen.blit(background, (0, 0))
+            txt_working = font.render("Bereite QR-Code für download vor",1,(255,255,255))
+            screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*60)+txt_working.get_height())))
+            pygame.display.flip()
+                        
+      elif screentype == "qr_download":
+            print("SHOW: qr download")
+            font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 100)
+            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
+            # qr code
+            qr_code = pygame.image.load(os.getcwd() + "/link.png")
+            qr_code = pygame.transform.scale(qr_code, (300, 300))
+            screen.blit(qr_code, (int(w/100*60), 100))
+            # arrows
+            arrow = pygame.image.load("/home/pi/mybooth/images/arrow_white.png")
+            arrow = pygame.transform.scale(arrow, (130,130))
+            screen.blit(arrow, (200,h-150))
+            arrow = pygame.image.load("/home/pi/mybooth/images/arrow_down_white.png")
+            arrow = pygame.transform.scale(arrow, (130,130))
+            screen.blit(arrow, ((w//2)-(130/2),h-150))
+            # text
+            text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
+            screen.blit(text_main, ((20, int(h-260))))
+            text_main = font2.render("Den QR Code mit einer App einscannen",1,(255,255,255))
             screen.blit(text_main, ((w//2, int(h-260))))
             pygame.display.flip()
       else:

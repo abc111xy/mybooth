@@ -40,9 +40,10 @@ class ButtonHandler(threading.Thread):
 def add_button_event(button):
     ev=pygame.event.Event(pygame.USEREVENT,{"button":button})
     # only if user input is allowed
-    print("blocked events: " + str(pygame.event.get_blocked(pygame.USEREVENT)))
     if not pygame.event.get_blocked(pygame.USEREVENT):
         pygame.event.post(ev)
+    else:
+        print("INPUT: input from buttons blocked")
     print(f"INPUT: pushed {button}")
 
 
