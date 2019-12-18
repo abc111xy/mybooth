@@ -8,7 +8,7 @@ def action(screen, action, *args):
         w = pygame.display.Info().current_w
         h = pygame.display.Info().current_h
         for x in range(downtime,-1,-1):
-            font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 500)
+            font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 500, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             background = pygame.image.load("/home/pi/mybooth/images/capture.png")
             background = pygame.transform.scale(background, (w,h))

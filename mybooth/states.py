@@ -66,18 +66,18 @@ class StateMachine(object):
             # add exif to picture
             write_exif(self.last_pic, self.pic_nr, hashed_filename)
             # generate upload file with hashed name
-            shutil.copyfile(self.last_pic, os.getcwd() + hashed_filename)
+            shutil.copyfile(self.last_pic, os.getcwd() + "/" + hashed_filename)
             # generate download qr code
             generate_qr_code("www.prinsenhof.de/~fotobox/"+hashed_filename,"./link.png")
             # upload picture
-            if ftp_upload(os.getcwd() + hashed_filename,"","ftp.prinsenhof.de","fotobox","7jG3P\j5-!J3"):
+            if ftp_upload(os.getcwd() + "/" + hashed_filename,"","ftp.prinsenhof.de","fotobox","7jG3P\j5-!J3"):
                 # remove upload file    
-                os.remove(os.getcwd() + hashed_filename)
+                os.remove(os.getcwd() + "/" + hashed_filename)
                 self.activate("qr_download")
             else:
                 print("FTP: upload error")
                 # remove upload file    
-                os.remove(os.getcwd() + hashed_filename)
+                os.remove(os.getcwd() + "/" + hashed_filename)
                 self.activate("main")
               
         elif state == "qr_download":
@@ -85,10 +85,10 @@ class StateMachine(object):
             show_screen(self.screen, "qr_download")
             
         elif state == "show_pic":
-            # now allow user inputs from buttons
-            pygame.event.set_allowed(pygame.USEREVENT)
             self.active_state = "show_pic"
             show_screen(self.screen, "show", self.last_pic)
+            # now allow user inputs from buttons
+            pygame.event.set_allowed(pygame.USEREVENT)
             
         elif state == "error":
             self.active_state = "error"

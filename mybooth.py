@@ -54,8 +54,10 @@ while True:
         print("EVENTS:" + str(event))
         if event.type == pygame.QUIT:
             sys.exit()
+            
         if (event.type == KEYDOWN and event.key == K_ESCAPE) or (event.type==USEREVENT and event.button==18):
             sys.exit()    
+            
         if event.type == KEYDOWN and event.key == K_f:
             pygame.display.toggle_fullscreen()
             w = pygame.display.Info().current_w
@@ -66,14 +68,19 @@ while True:
                 pygame.mouse.set_visible(False)
             else:
                 pygame.mouse.set_visible(True)
-        if (sm.active_state == "main" or sm.active_state == "init" or sm.active_state == "show_pic" or sm.active_state == "qr_download") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==22)):
+ 
+        if ((sm.active_state == "show_pic" or sm.active_state == "qr_download") and event.type==USEREVENT and event.button==22):
+            print("LEIDER WAHR")
+            sm.activate("main")    
+                          
+        if (sm.active_state == "show_pic" and event.type==USEREVENT and event.button==16):
+            sm.activate("upload")  
+                           
+        if (sm.active_state == "main" or sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==22)):
             sm.activate("countdown")
             sm.activate("take_photo")
             sm.activate("processing")
             sm.activate("show_pic")
-              
-        if (sm.active_state == "show_pic" and event.type==USEREVENT and event.button==16):
-            sm.activate("upload")            
               
     pygame.display.update()
     fpsClock.tick(FPS)

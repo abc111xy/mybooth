@@ -10,23 +10,23 @@ def show_screen(screen, screentype, picture=None, *args):
       h = pygame.display.Info().current_h
       if screentype == "init":
             print("initscreen:" + str(screen))
-            font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 120)
+            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             arrow = pygame.image.load("/home/pi/mybooth/images/arrow_white.png")
             arrow = pygame.transform.scale(arrow, (200,200))
             screen.blit(arrow, (250,h-250))
-            text_main = font2.render("Erstes Testbild aufnehmen",1,(255,255,255))
+            text_main = font2.render("Erstes  Testbild  aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
-            text_main = font2.render("und Fotobox + Beleuchtung einrichten",1,(255,255,255))
+            text_main = font2.render("und  Fotobox  +  Beleuchtung  einrichten",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h+text_main.get_height())//2))
             pygame.display.flip()
       if screentype == "main":
-            font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 120)
+            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             arrow = pygame.image.load("/home/pi/mybooth/images/arrow_white.png")
             arrow = pygame.transform.scale(arrow, (200,200))
             screen.blit(arrow, (250,h-250))
-            text_main = font2.render("Foto aufnehmen",1,(255,255,255))
+            text_main = font2.render("Foto  aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             pygame.display.flip()
       elif screentype == "countdown":
@@ -37,17 +37,21 @@ def show_screen(screen, screentype, picture=None, *args):
             background = pygame.image.load("/home/pi/mybooth/images/processing.png")
             background = pygame.transform.scale(background, (w,h))
             screen.blit(background, (0, 0))
-            txt_working = font.render("Bearbeite Bild",1,(255,255,255))
-            screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*60)-txt_working.get_height())))
+            txt_working = font.render("Bearbeite  Bild",1,(255,255,255))
+            screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*45)+txt_working.get_height())))
             pygame.display.flip()
       elif screentype == "show":
             print("SHOW: load pic " + str(picture))
             font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 100)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             # picture
-            background = pygame.image.load(picture)
-            background = pygame.transform.scale(background, (int(w/100*70),int(h/100*70)))
-            screen.blit(background, (int(w/100*30/2), 10))
+            pic = pygame.image.load(picture)
+            pic_size = pic.get_rect().size
+            pic_format = pic_size[0]/pic_size[1]
+            print(f"pic size: {pic_size}")
+            pic = pygame.transform.scale(pic, (int(h/100*70*pic_format),int(h/100*70)))
+            pic_size = pic.get_rect().size
+            screen.blit(pic, (int((w - pic_size[0]) / 2), 10))
             # arrows
             arrow = pygame.image.load("/home/pi/mybooth/images/arrow_white.png")
             arrow = pygame.transform.scale(arrow, (130,130))
@@ -58,7 +62,7 @@ def show_screen(screen, screentype, picture=None, *args):
             # text
             text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((20, int(h-260))))
-            text_main = font2.render("Foto runterladen",1,(255,255,255))
+            text_main = font2.render("Foto  runterladen",1,(255,255,255))
             screen.blit(text_main, ((w//2, int(h-260))))
             pygame.display.flip()
 
@@ -68,7 +72,7 @@ def show_screen(screen, screentype, picture=None, *args):
             background = pygame.image.load("/home/pi/mybooth/images/processing.png")
             background = pygame.transform.scale(background, (w,h))
             screen.blit(background, (0, 0))
-            txt_working = font.render("Bereite QR-Code für download vor",1,(255,255,255))
+            txt_working = font.render("Bereite  QR-Code  für  download  vor",1,(255,255,255))
             screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*60)+txt_working.get_height())))
             pygame.display.flip()
                         
@@ -91,7 +95,7 @@ def show_screen(screen, screentype, picture=None, *args):
             text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((20, int(h-260))))
             text_main = font2.render("Den QR Code mit einer App einscannen",1,(255,255,255))
-            screen.blit(text_main, ((w//2, int(h-260))))
+            screen.blit(text_main, ((50, 50)))
             pygame.display.flip()
       else:
             print("undefinded screen")

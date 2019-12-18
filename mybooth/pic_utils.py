@@ -1,4 +1,4 @@
-from PIL import Image
+from PIL import Image, ImageFont, ImageDraw 
 import piexif
 import os
 import datetime
@@ -34,6 +34,11 @@ def process_pic(path_to_pics, pic_file):
     # offset of logo on background 
     offset = (100, (bg_h - logo_h)-20)
     background.paste(logo, offset)
+    # add text
+    draw = ImageDraw.Draw(background) 
+    font = ImageFont.truetype(r'./fonts/DancingScript-Regular.ttf', 70) 
+    text = 'www.prinsenhof.de'
+    draw.text((1000, bg_h-100-(font.getsize(text)[1]/2)), text, font = font, fill=(0,0,0,255)) 
     # save new picture
     pic_time = datetime.datetime.now()
     if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
