@@ -18,8 +18,6 @@ from mybooth.display import show_screen
 from mybooth.actions import action
       
 # init
-last_pic = ""
-pic_nr = 0
 pic_error = ""
 
 logging.basicConfig(format='%(levelname)s: %(name)s: %(message)s', level=logging.WARNING)

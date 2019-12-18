@@ -4,6 +4,7 @@ import time
 
           
 def show_screen(screen, screentype, picture=None, *args):
+      global last_pic
       w = pygame.display.Info().current_w
       h = pygame.display.Info().current_h
       if screentype == "init":
@@ -42,6 +43,7 @@ def show_screen(screen, screentype, picture=None, *args):
             screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*60)-txt_working.get_height())))
             pygame.display.flip()
       elif screentype == "show":
+            print("SHOW: load pic " + str(picture))
             background = pygame.image.load(picture)
             background = pygame.transform.scale(background, (int(w/100*90),int(h/100*90)))
             screen.blit(background, (int(w/100*10/2), 10))

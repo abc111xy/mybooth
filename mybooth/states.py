@@ -5,6 +5,7 @@ from mybooth.camera import cam
 from mybooth.pic_utils import process_pic, write_exif
 from mybooth.qr_upload import ftp_upload, gen_hash_filename, generate_qr_code
 
+
 class StateMachine(object):
     def __init__(self, screen, path_to_pics):
         self.screen = screen
@@ -13,8 +14,10 @@ class StateMachine(object):
         self.active_state = None
         self.pic_nr = 0
         self.last_pic = ""
+        
 
     def activate(self, state):
+        global last_pic
         print (f"STATE: Switching to {state}")
         if state == "init":
             self.active_state = "init"
@@ -55,7 +58,7 @@ class StateMachine(object):
             
         elif state == "show_pic":
             self.active_state = "show_pic"
-            show_screen(self.screen, "countdown", last_pic)
+            show_screen(self.screen, "show", self.last_pic)
             
         elif state == "error":
             self.active_state = "error"

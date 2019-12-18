@@ -22,6 +22,7 @@ def process_pic(path_to_pics, pic_file):
     pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
     print("PROCESS: Pic: " + pic_name_and_path)
     background.save(pic_name_and_path, "JPEG", quality=80, optimize=True, progressive=True)
+    return pic_name_and_path
       
       
 def write_exif(filename, capture_nbr, pic_id):
