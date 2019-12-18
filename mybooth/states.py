@@ -1,0 +1,63 @@
+# -*- coding: utf-8 -*-
+from mybooth.display import show_screen
+from mybooth.actions import action
+from mybooth.camera import cam
+from mybooth.pic_utils import process_pic, write_exif
+from mybooth.qr_upload import ftp_upload, gen_hash_filename, generate_qr_code
+
+class StateMachine(object):
+    def __init__(self, screen, path_to_pics):
+        self.screen = screen
+        self.path_to_pics = path_to_pics
+        print(screen)
+        self.active_state = None
+        self.pic_nr = 0
+        self.last_pic = ""
+
+    def activate(self, state):
+        print (f"STATE: Switching to {state}")
+        if state == "init":
+            self.active_state = "init"
+            show_screen(self.screen, "init")
+            
+        elif state == "main":
+            self.active_state = "main"
+            show_screen(self.screen, "main")
+            
+        elif state == "take_photo":
+            self.active_state = "take_photo"
+            self.last_pic = cam.take_picture(self.path_to_pics + "raw/")
+            if self.last_pic == "":
+                self.activate("error")
+            else:
+                self.pic_nr+=1
+                pass
+                
+        elif state == "wait":
+            self.active_state = "wait"
+            
+        elif state == "processing":
+            self.active_state = "processing"
+            show_screen(self.screen, "processing")
+            self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic)
+            hashed_filename = gen_hash_filename(self.last_pic)
+            write_exif(self.last_pic, self.pic_nr, hashed_filename)
+            generate_qr_code("www.prinsenhof.de/~fotobox/"+hashed_filename,"./link.png")
+            #ftp_upload()
+            
+        elif state == "countdown":
+            self.active_state = "countdown"
+            show_screen(self.screen, "countdown")
+            action(self.screen,"countdown",3)
+            
+        elif state == "qr_download":
+            self.active_state = "qr_download"
+            
+        elif state == "show_pic":
+            self.active_state = "show_pic"
+            show_screen(self.screen, "countdown", last_pic)
+            
+        elif state == "error":
+            self.active_state = "error"
+            
+        return self.active_state

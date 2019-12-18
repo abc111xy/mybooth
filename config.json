@@ -1,0 +1,8 @@
+{
+    "Main":{
+        "start fullscreen":true
+    },
+    "Take Picture":{
+        "wait seconds before capture":3
+    }
+}
