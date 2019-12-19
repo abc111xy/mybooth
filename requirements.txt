@@ -1,4 +1,3 @@
-libjpg
 Pillow
 pygame
 gphoto2
