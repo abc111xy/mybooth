@@ -1,2 +1,2 @@
-# Pillow requirements:
-sudo apt-get install libjpeg8-dev libfreetype6-dev
+libjpeg8-dev
+libfreetype6-dev
