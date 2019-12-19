@@ -13,7 +13,7 @@ from mybooth.control import init_gpio
 from mybooth.qr_upload import gen_hash_filename, generate_qr_code, ftp_upload 
 from mybooth.pic_utils import write_exif, process_pic
 from mybooth.states import StateMachine
-from mybooth.camera import cam
+from mybooth.camera import cam_ctl
 from mybooth.display import show_screen
 from mybooth.actions import action
       
@@ -29,7 +29,7 @@ path_to_pics = str(Path.home()) + "/Pictures/fotobox/"
 
 #loadconfig()
 init_gpio()
-camera = cam()
+camera = cam_ctl()
 
 FPS = 30 #frames per second setting
 fpsClock = pygame.time.Clock()
