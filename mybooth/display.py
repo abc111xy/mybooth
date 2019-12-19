@@ -78,7 +78,7 @@ def show_screen(screen, screentype, picture=None, *args):
                         
       elif screentype == "qr_download":
             print("SHOW: qr download")
-            font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 100)
+            font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf",90)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             # qr code
             qr_code = pygame.image.load(os.getcwd() + "/link.png")
@@ -94,7 +94,7 @@ def show_screen(screen, screentype, picture=None, *args):
             text_main = font2.render("Den QR Code mit einer Handy App einscannen",1,(255,255,255))
             screen.blit(text_main, ((w/2)-(text_main.get_width()/2), 10))
             text_main = font2.render("Nutzen Sie dazu eine QR Code App aus dem App Store",1,(255,255,255))
-            screen.blit(text_main, ((w/2)-(text_main.get_width()/2), h/100*44))
+            screen.blit(text_main, ((w/2)-(text_main.get_width()/2), h/100*45))
             text_main = font2.render("ihres Handys",1,(255,255,255))
             screen.blit(text_main, ((w/2)-(text_main.get_width()/2), h/100*55))
             pygame.display.flip()

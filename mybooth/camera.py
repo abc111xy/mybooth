@@ -35,7 +35,7 @@ class cam_ctl(object):
             abilities_list = gp.CameraAbilitiesList()
             abilities_list.load()
             cameras = abilities_list.detect(port_info_list)
-        n = 0
+        n = 1
         for name, value in cameras:
             print('camera number', n)
             print('===============')
