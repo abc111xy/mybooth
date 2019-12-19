@@ -6,19 +6,19 @@ import pygame
 import shutil
 from mybooth.display import show_screen
 from mybooth.actions import action
-from mybooth.camera import cam
+from mybooth.camera import cam_ctl
 from mybooth.pic_utils import process_pic, write_exif
 from mybooth.qr_upload import ftp_upload, gen_hash_filename, generate_qr_code
 
 
 class StateMachine(object):
-    def __init__(self, screen, path_to_pics):
+    def __init__(self, screen, path_to_pics, camera):
         self.screen = screen
         self.path_to_pics = path_to_pics
-        print(screen)
         self.active_state = None
         self.pic_nr = 0
         self.last_pic = ""
+        self.camera = camera
         
 
     def activate(self, state):
@@ -36,9 +36,11 @@ class StateMachine(object):
             
         elif state == "take_photo":
             self.active_state = "take_photo"
-            self.last_pic = cam.take_picture(self.path_to_pics + "raw/")
+            self.last_pic = self.camera.take_picture(self.path_to_pics + "raw/")
             if self.last_pic == "":
                 self.activate("error")
+                print("STATES: nach error kam noch was")
+                
             else:
                 self.pic_nr+=1
                 pass
@@ -92,5 +94,7 @@ class StateMachine(object):
             
         elif state == "error":
             self.active_state = "error"
+            print("QUIT: caused by error")
+            quit(-1)
             
         return self.active_state
