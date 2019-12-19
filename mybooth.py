@@ -29,7 +29,7 @@ path_to_pics = str(Path.home()) + "/Pictures/fotobox/"
 
 #loadconfig()
 init_gpio()
-cam()
+camera = cam()
 
 FPS = 30 #frames per second setting
 fpsClock = pygame.time.Clock()
@@ -39,7 +39,7 @@ h = pygame.display.Info().current_h
 size = w, h
 screen = pygame.display.set_mode(size,pygame.FULLSCREEN)
 
-sm=StateMachine(screen,path_to_pics)
+sm=StateMachine(screen,path_to_pics, camera)
 sm.activate("init")
 
 pygame.display.set_caption('mybooth - a simple python photobooth app')
@@ -70,13 +70,12 @@ while True:
                 pygame.mouse.set_visible(True)
  
         if ((sm.active_state == "show_pic" or sm.active_state == "qr_download") and event.type==USEREVENT and event.button==22):
-            print("LEIDER WAHR")
             sm.activate("main")    
                           
         if (sm.active_state == "show_pic" and event.type==USEREVENT and event.button==16):
             sm.activate("upload")  
                            
-        if (sm.active_state == "main" or sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==22)):
+        if (sm.active_state == "main" or sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
             sm.activate("countdown")
             sm.activate("take_photo")
             sm.activate("processing")

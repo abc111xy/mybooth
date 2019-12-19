@@ -36,16 +36,16 @@ def process_pic(path_to_pics, pic_file):
     background.paste(logo, offset)
     # add text
     draw = ImageDraw.Draw(background) 
-    font = ImageFont.truetype(r'./fonts/DancingScript-Regular.ttf', 70) 
-    text = 'www.prinsenhof.de'
-    draw.text((1000, bg_h-100-(font.getsize(text)[1]/2)), text, font = font, fill=(0,0,0,255)) 
+    font = ImageFont.truetype(r'./fonts/DancingScript-Regular.ttf', 140) 
+    text = 'Weihnachten 2019'
+    draw.text((1600, bg_h-120-(font.getsize(text)[1]/2)), text, font = font, fill=(179,161,85,255)) 
     # save new picture
     pic_time = datetime.datetime.now()
     if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
         os.makedirs(path_to_pics + pic_time.strftime("%d.%m.%y") + "/")
     pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
     print("PROCESS: Pic: " + pic_name_and_path)
-    background.save(pic_name_and_path, "JPEG", quality=80, optimize=True, progressive=True)
+    background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
     return pic_name_and_path
       
       
@@ -75,7 +75,7 @@ def write_exif(filename, capture_nbr, pic_id):
 		#exif_dict["GPS"][piexif.ImageIFD.GPSLatitude] = ()
 		#exif_dict["GPS"][piexif.ImageIFD.GPSLongitude] = ()	
 		exif_bytes = piexif.dump(exif_dict)
-		#LOGGER.info("EXIF: adding metadata to image file")
+		print("EXIF: adding metadata to image file")
 		im.save(filename, "jpeg", exif=exif_bytes)
 	except Exception as e:
 		#LOGGER.warning(f"EXIF: couldn't add exif informations to picture [{e}]")
