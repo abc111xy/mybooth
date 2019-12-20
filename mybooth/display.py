@@ -3,7 +3,15 @@ import time
 import pygame
 from pygame.locals import*
 
-          
+     
+def draw_hud(screen, fpsClock):
+    w = pygame.display.Info().current_w
+    pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,50))
+    font = pygame.font.Font(None, 20)
+    fps = font.render(str(int(fpsClock.get_fps())), True, pygame.Color('white'))
+    screen.blit(fps, (10, 0))
+        
+             
 def show_screen(screen, screentype, picture=None, *args):
       global last_pic
       w = pygame.display.Info().current_w
@@ -20,7 +28,7 @@ def show_screen(screen, screentype, picture=None, *args):
             text_main = font2.render("und  Fotobox  +  Beleuchtung  einrichten",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h+text_main.get_height())//2))
             pygame.display.flip()
-      if screentype == "main":
+      elif screentype == "main":
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             arrow = pygame.image.load("/home/pi/mybooth/images/arrow_down_white.png")
@@ -97,6 +105,12 @@ def show_screen(screen, screentype, picture=None, *args):
             screen.blit(text_main, ((w/2)-(text_main.get_width()/2), h/100*45))
             text_main = font2.render("ihres Handys",1,(255,255,255))
             screen.blit(text_main, ((w/2)-(text_main.get_width()/2), h/100*55))
+            pygame.display.flip()
+      elif screentype == "error":
+            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
+            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
+            text_main = font2.render("OOPS, etwas lief schief",1,(255,255,255))
+            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             pygame.display.flip()
       else:
             print("undefinded screen")
