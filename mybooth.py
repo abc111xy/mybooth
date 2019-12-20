@@ -19,6 +19,7 @@ from mybooth.actions import action
       
 # init
 pic_error = ""
+set_debug = True
 
 logging.basicConfig(format='%(levelname)s: %(name)s: %(message)s', level=logging.WARNING)
 
@@ -44,9 +45,11 @@ sm.activate("init")
 
 pygame.display.set_caption('mybooth - a simple python photobooth app')
 pygame.mouse.set_visible(False)
+
+hud = draw_hud(screen,fpsClock)
       
-print(pygame.display.Info())
-print(pygame.display.list_modes())
+print(f"Display info: {pygame.display.Info()}")
+print(f"Display modes: {pygame.display.list_modes()}")
 
 # main loop
 while True:
@@ -77,12 +80,19 @@ while True:
                            
         if (sm.active_state == "main" or sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
             sm.activate("countdown")
-            
-        # show hud in debug mode
-        draw_hud(screen, fpsClock)
-        pygame.display.flip()
-              
+     
+    #update screen depending on state
+    sm.update()
+    
+    # show hud in debug mode
+    if set_debug:
+        hud.update()
+        
+    # refresh display
+    #pygame.display.flip()
     pygame.display.update()
+    
+    # set framerate
     fpsClock.tick(FPS)
             
 # exit
