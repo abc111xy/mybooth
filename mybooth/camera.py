@@ -48,9 +48,15 @@ class cam_ctl(object):
     def take_picture(self, store_to):
         print('CAM: Capturing image')
         try:
+            # take picture and get path on camera
             file_path = self.slr_camera.capture(gp.GP_CAPTURE_IMAGE)
-            print('CAM: Camera file path: {0}/{1}'.format(file_path.folder, file_path.name))
+            print(f'CAM: Camera file path: {file_path.folder}/{file_path.name}')
+            # date+time for picture file name
             pic_time = datetime.datetime.now()
+            # check if date folder exists
+            if not os.path.exists(store_to + pic_time.strftime("%d.%m.%y") + "/"):
+                print(f"CAM: Create date folder for pictures")
+                os.makedirs(store_to + pic_time.strftime("%d.%m.%y") + "/")
             target = store_to + pic_time.strftime("%d.%m.%y") + "/" + pic_time.strftime("%H-%M-%S") + ".jpg"
             print('CAM: Copying image to', target)
             camera_file = self.slr_camera.file_get(
