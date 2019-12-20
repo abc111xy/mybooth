@@ -4,16 +4,26 @@ import pygame
 from pygame.locals import*
 
      
-def draw_hud(screen, fpsClock):
-    w = pygame.display.Info().current_w
-    pygame.draw.rect(screen,(0,0,0,100),Rect(0,0,w,20))
-    font = pygame.font.Font(None, 20)
-    fps = font.render(str(int(fpsClock.get_fps())), True, pygame.Color('white'))
-    screen.blit(fps, (10, 0))
-        
+class draw_hud(object):
+    def __init__(self,screen, fpsClock):
+        self.screen = screen
+        self.s = None
+        self.fpsClock = fpsClock
+        w = pygame.display.Info().current_w
+        self.s = pygame.Surface((w,20)).convert_alpha()
+        #s = pygame.Surface((w, 20), SRCALPHA)  # the size of your rect
+        #s.set_alpha(150)                # alpha level
+        #s.fill((100,100,100))           # this fills the entire surface
+        #pygame.draw.rect(s,(0,0,0,100),Rect(0,0,w,20))
+    def update(self):
+        self.s.fill((50,50,50,100))
+        font = pygame.font.Font(None, 20)
+        fps = font.render(str(int(self.fpsClock.get_fps())), True, pygame.Color('white'))
+        self.s.blit(fps, (10, 0))    
+        self.screen.blit(self.s, (0,0))    # (0,0) are the top-left coordinates
+
              
 def show_screen(screen, screentype, picture=None, *args):
-      global last_pic
       w = pygame.display.Info().current_w
       h = pygame.display.Info().current_h
       if screentype == "init":
@@ -51,7 +61,8 @@ def show_screen(screen, screentype, picture=None, *args):
       elif screentype == "show":
             print("SHOW: load pic " + str(picture))
             font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 100)
-            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
+            #pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
+            screen.fill((0,0,0))
             # picture
             pic = pygame.image.load(picture)
             pic_size = pic.get_rect().size
