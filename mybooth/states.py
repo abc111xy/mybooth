@@ -4,7 +4,7 @@ import os
 import time
 import pygame
 import shutil
-from mybooth.display import show_screen
+from mybooth.display import show
 from mybooth.actions import action
 from mybooth.camera import cam_ctl
 from mybooth.pic_utils import process_pic, write_exif
@@ -19,6 +19,7 @@ class StateMachine(object):
         self.pic_nr = 0
         self.last_pic = ""
         self.camera = camera
+        self.show=show()
         
 
     def activate(self, state):
@@ -26,13 +27,13 @@ class StateMachine(object):
         print (f"STATE: Switching to {state}")
         if state == "init":
             self.active_state = "init"
-            show_screen(self.screen, "init")
+            self.show.screen(self.screen, "init")
             
         elif state == "main":
             # allow user inputs from buttons
             pygame.event.set_allowed(pygame.USEREVENT)
             self.active_state = "main"
-            show_screen(self.screen, "main")
+            self.show.screen(self.screen, "main")
             
         elif state == "take_photo":
             self.active_state = "take_photo"
@@ -48,7 +49,7 @@ class StateMachine(object):
             
         elif state == "processing":
             self.active_state = "processing"
-            show_screen(self.screen, "processing")
+            self.show.screen(self.screen, "processing")
             self.last_pic = self.camera.copy_picture(self.path_to_pics + "raw/", self.last_pic)
             if self.last_pic == "":
                 print("PROCESSING: Error: Could not copy picture from camera to mybooth")
@@ -62,13 +63,13 @@ class StateMachine(object):
             # from now on block user inputs from buttons
             pygame.event.set_blocked(pygame.USEREVENT)
             self.active_state = "countdown"
-            show_screen(self.screen, "countdown")
+            self.show.screen(self.screen, "countdown")
             action(self.screen,"countdown",3)
             self.activate("take_photo")
 
         elif state == "upload":  
             self.active_state = "upload"
-            show_screen(self.screen, "upload")
+            self.show.screen(self.screen, "upload")
             # create hashed name
             hashed_filename = gen_hash_filename(self.last_pic)
             # add exif to picture
@@ -90,17 +91,17 @@ class StateMachine(object):
               
         elif state == "qr_download":
             self.active_state = "qr_download"
-            show_screen(self.screen, "qr_download")
+            self.show.screen(self.screen, "qr_download")
             
         elif state == "show_pic":
             self.active_state = "show_pic"
-            show_screen(self.screen, "show", self.last_pic)
+            self.show.screen(self.screen, "show", self.last_pic)
             # now allow user inputs from buttons
             pygame.event.set_allowed(pygame.USEREVENT)
             
         elif state == "error":
             self.active_state = "error"
-            show_screen(self.screen, "error")
+            self.show.screen(self.screen, "error")
             time.sleep(3)
             self.activate("main")
             
@@ -109,7 +110,7 @@ class StateMachine(object):
         
     def update(self):
         if self.active_state == "show_pic":
-            show_screen(self.screen, "show", self.last_pic)
+            self.show.screen(self.screen, "show", self.last_pic)
         else:
             pass
         
