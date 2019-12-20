@@ -94,7 +94,8 @@ class StateMachine(object):
             
         elif state == "error":
             self.active_state = "error"
-            print("QUIT: caused by error")
-            quit(-1)
+            show_screen(self.screen, "error")
+            time.sleep(3)
+            self.activate("main")
             
         return self.active_state
