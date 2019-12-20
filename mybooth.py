@@ -80,6 +80,11 @@ while True:
             sm.activate("take_photo")
             sm.activate("processing")
             sm.activate("show_pic")
+
+        font = pg.font.Font(None, 20)
+        fps = font.render(str(int(clock.get_fps())), True, pg.Color('white'))
+        screen.blit(fps, (10, 0))
+        pg.display.flip()
               
     pygame.display.update()
     fpsClock.tick(FPS)
