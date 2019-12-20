@@ -105,3 +105,11 @@ class StateMachine(object):
             self.activate("main")
             
         return self.active_state
+        
+        
+    def update(self):
+        if self.active_state == "show_pic":
+            show_screen(self.screen, "show", self.last_pic)
+        else:
+            pass
+        
