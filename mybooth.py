@@ -14,7 +14,7 @@ from mybooth.qr_upload import gen_hash_filename, generate_qr_code, ftp_upload
 from mybooth.pic_utils import write_exif, process_pic
 from mybooth.states import StateMachine
 from mybooth.camera import cam_ctl
-from mybooth.display import show_screen
+from mybooth.display import show_screen, draw_hud
 from mybooth.actions import action
       
 # init
@@ -55,7 +55,7 @@ while True:
         if event.type == pygame.QUIT:
             sys.exit()
             
-        if (event.type == KEYDOWN and event.key == K_ESCAPE) or (event.type==USEREVENT and event.button==18):
+        if (event.type == KEYDOWN and event.key == K_ESCAPE):# or (event.type==USEREVENT and event.button==18):
             sys.exit()    
             
         if event.type == KEYDOWN and event.key == K_f:
@@ -77,14 +77,10 @@ while True:
                            
         if (sm.active_state == "main" or sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
             sm.activate("countdown")
-            sm.activate("take_photo")
-            sm.activate("processing")
-            sm.activate("show_pic")
-
-        font = pg.font.Font(None, 20)
-        fps = font.render(str(int(clock.get_fps())), True, pg.Color('white'))
-        screen.blit(fps, (10, 0))
-        pg.display.flip()
+            
+        # show hud in debug mode
+        draw_hud(screen, fpsClock)
+        pygame.display.flip()
               
     pygame.display.update()
     fpsClock.tick(FPS)

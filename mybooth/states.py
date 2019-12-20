@@ -36,14 +36,12 @@ class StateMachine(object):
             
         elif state == "take_photo":
             self.active_state = "take_photo"
-            self.last_pic = self.camera.take_picture(self.path_to_pics + "raw/")
+            self.last_pic = self.camera.take_picture()
             if self.last_pic == "":
                 self.activate("error")
-                print("STATES: nach error kam noch was")
-                
             else:
                 self.pic_nr+=1
-                pass
+                self.activate("processing")
                 
         elif state == "wait":
             self.active_state = "wait"
@@ -51,7 +49,14 @@ class StateMachine(object):
         elif state == "processing":
             self.active_state = "processing"
             show_screen(self.screen, "processing")
-            self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic)
+            self.last_pic = self.camera.copy_picture(self.path_to_pics + "raw/", self.last_pic)
+            if self.last_pic == "":
+                print("PROCESSING: Error: Could not copy picture from camera to mybooth")
+                self.activate("error")
+                return self.active_state
+            else:
+                self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic)
+                self.activate("show_pic")
             
         elif state == "countdown":
             # from now on block user inputs from buttons
@@ -59,6 +64,7 @@ class StateMachine(object):
             self.active_state = "countdown"
             show_screen(self.screen, "countdown")
             action(self.screen,"countdown",3)
+            self.activate("take_photo")
 
         elif state == "upload":  
             self.active_state = "upload"

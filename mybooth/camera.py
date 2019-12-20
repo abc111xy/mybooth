@@ -45,17 +45,34 @@ class cam_ctl(object):
             n += 1
 
 
-    def take_picture(self, store_to):
+    def take_picture(self):
+        '''
+        take photo and return path where picture is stored
+        '''
         print('CAM: Capturing image')
         try:
             # take picture and get path on camera
             file_path = self.slr_camera.capture(gp.GP_CAPTURE_IMAGE)
             print(f'CAM: Camera file path: {file_path.folder}/{file_path.name}')
+
+        except Exception as e:
+            print (f"CAM: Take photo error: {e}")
+            file_path = ""
+        return file_path
+    
+    
+    def copy_picture(self, store_to, file_path):
+        '''
+        Copy picture from camera to local path
+        Return path where raw image is stored
+        '''
+        try:
+            print (f"pic path on camera {file_path}")
             # date+time for picture file name
             pic_time = datetime.datetime.now()
             # check if date folder exists
             if not os.path.exists(store_to + pic_time.strftime("%d.%m.%y") + "/"):
-                print(f"CAM: Create date folder for pictures")
+                print(f"CAM: Copy picture: Create date folder for pictures")
                 os.makedirs(store_to + pic_time.strftime("%d.%m.%y") + "/")
             target = store_to + pic_time.strftime("%d.%m.%y") + "/" + pic_time.strftime("%H-%M-%S") + ".jpg"
             print('CAM: Copying image to', target)
@@ -63,8 +80,6 @@ class cam_ctl(object):
                 file_path.folder, file_path.name, gp.GP_FILE_TYPE_NORMAL)
             camera_file.save(target)
         except Exception as e:
-            print (f"CAM: Error: {e}")
+            print (f"CAM: Copy error: {e}")
             target = ""
         return target
-        
-        #camera.exit()

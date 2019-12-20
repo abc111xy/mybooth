@@ -6,7 +6,7 @@ from pygame.locals import*
      
 def draw_hud(screen, fpsClock):
     w = pygame.display.Info().current_w
-    pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,50))
+    pygame.draw.rect(screen,(0,0,0,100),Rect(0,0,w,20))
     font = pygame.font.Font(None, 20)
     fps = font.render(str(int(fpsClock.get_fps())), True, pygame.Color('white'))
     screen.blit(fps, (10, 0))
@@ -29,7 +29,7 @@ def show_screen(screen, screentype, picture=None, *args):
             screen.blit(text_main, ((w-text_main.get_width())//2, (h+text_main.get_height())//2))
             pygame.display.flip()
       elif screentype == "main":
-            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
+            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 200, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             arrow = pygame.image.load("/home/pi/mybooth/images/arrow_down_white.png")
             arrow = pygame.transform.scale(arrow, (130,130))
