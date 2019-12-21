@@ -2,30 +2,36 @@ import os
 import time
 import pygame
 from pygame.locals import*
+from mybooth.utils import net_ctl
 
      
 class draw_hud(object):
-    def __init__(self,screen, fpsClock):
+    def __init__(self,screen, fpsClock, State_Machine, net):
         self.screen = screen
         self.s = None
         self.fpsClock = fpsClock
-        w = pygame.display.Info().current_w
-        self.s = pygame.Surface((w,20)).convert_alpha()
-        #s = pygame.Surface((w, 20), SRCALPHA)  # the size of your rect
-        #s.set_alpha(150)                # alpha level
-        #s.fill((100,100,100))           # this fills the entire surface
-        #pygame.draw.rect(s,(0,0,0,100),Rect(0,0,w,20))
+        self.w = pygame.display.Info().current_w
+        self.s = pygame.Surface((self.w,20)).convert_alpha()
+        self.State_Machine = State_Machine
+        self.net = net
+        
+        
     def update(self):
-        self.s.fill((50,50,50,100))
+        self.s.fill((100,100,100,125))
         font = pygame.font.Font(None, 20)
-        fps = font.render(str(int(self.fpsClock.get_fps())), True, pygame.Color('white'))
+        fps = font.render(str(int(self.fpsClock.get_fps())) + " fps", True, pygame.Color('white'))
         self.s.blit(fps, (10, 0))    
+        what_state = font.render("State " + str(self.State_Machine.active_state), True, pygame.Color('white'))
+        self.s.blit(what_state, (200, 0)) 
+        net_state = font.render("Internet: " + str(self.net.connected), True, pygame.Color('white'))
+        self.s.blit(net_state, (self.w-200, 0))    
         self.screen.blit(self.s, (0,0))    # (0,0) are the top-left coordinates
 
              
 class show(object):
-    def __init__(self):
+    def __init__(self, net):
         self.picture = None     # actual picture to show on screen 
+        self.net = net
         self.w = pygame.display.Info().current_w
         self.h = pygame.display.Info().current_h
         # load images
@@ -87,14 +93,17 @@ class show(object):
             screen.fill((0,0,0))
             # picture
             screen.blit(self.picture, (int((self.w - self.pic_size[0]) / 2), 10))
-            # arrows
+            # arrow next pic
             screen.blit(self.pic_arrow_down_left, (200,h-150))
-            screen.blit(self.pic_arrow_down, ((self.w//2)-(130/2),self.h-150))
+            # if network is connected
+            if self.net.connected:
+                screen.blit(self.pic_arrow_down, ((self.w//2)-(130/2),self.h-150))
+                text_main = font2.render("Foto  runterladen",1,(255,255,255))
+                screen.blit(text_main, ((self.w//2, int(self.h-260))))
             # text
             text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((20, int(h-260))))
-            text_main = font2.render("Foto  runterladen",1,(255,255,255))
-            screen.blit(text_main, ((self.w//2, int(self.h-260))))
+
 
         elif screentype == "upload":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)

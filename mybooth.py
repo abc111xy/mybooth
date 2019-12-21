@@ -16,6 +16,7 @@ from mybooth.states import StateMachine
 from mybooth.camera import cam_ctl
 from mybooth.display import show, draw_hud
 from mybooth.actions import action
+from mybooth.utils import net_ctl
       
 # init
 pic_error = ""
@@ -23,6 +24,7 @@ set_debug = True
 
 logging.basicConfig(format='%(levelname)s: %(name)s: %(message)s', level=logging.WARNING)
 
+netctl = net_ctl()
 pygame.init()
 pygame.font.init()
 
@@ -40,13 +42,13 @@ h = pygame.display.Info().current_h
 size = w, h
 screen = pygame.display.set_mode(size,pygame.FULLSCREEN)
 
-sm=StateMachine(screen,path_to_pics, camera)
+sm=StateMachine(screen,path_to_pics, camera, netctl)
 sm.activate("init")
 
 pygame.display.set_caption('mybooth - a simple python photobooth app')
 pygame.mouse.set_visible(False)
 
-hud = draw_hud(screen,fpsClock) 
+hud = draw_hud(screen,fpsClock, sm, netctl) 
       
 print(f"Display info: {pygame.display.Info()}")
 print(f"Display modes: {pygame.display.list_modes()}")
@@ -75,7 +77,7 @@ while True:
         if ((sm.active_state == "show_pic" or sm.active_state == "qr_download") and event.type==USEREVENT and event.button==22):
             sm.activate("main")    
                           
-        if (sm.active_state == "show_pic" and event.type==USEREVENT and event.button==16):
+        if (sm.active_state == "show_pic" and netctl.connected and event.type==USEREVENT and event.button==16):
             sm.activate("upload")  
                            
         if (sm.active_state == "main" or sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
