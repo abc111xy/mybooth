@@ -9,7 +9,6 @@ def process_pic(path_to_pics, pic_file):
     starttime = time.time()*1000
     #check file exists
     while os.path.exists(pic_file) == False:
-        time.sleep(.1)
         if starttime+3000 <= time.time()*1000:
             print("PROCESS: Error: Image file took to long to download from camera")
             return ""
