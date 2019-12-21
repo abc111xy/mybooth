@@ -13,6 +13,10 @@ from mybooth.qr_upload import ftp_upload, gen_hash_filename, generate_qr_code
 
 class StateMachine(object):
     def __init__(self, screen, path_to_pics, camera, net):
+        '''Constructor of StateMachine
+          Keyword arguments:
+          screen - The
+        '''
         self.screen = screen
         self.path_to_pics = path_to_pics
         self.active_state = None
@@ -104,6 +108,10 @@ class StateMachine(object):
             self.show.screen(self.screen, "error")
             time.sleep(3)
             self.activate("main")
+            
+        elif state == "quit":
+            self.active_state = "quit"
+            self.show.screen(self.screen, "quit")
             
         return self.active_state
         

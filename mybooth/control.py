@@ -21,6 +21,7 @@ class ButtonHandler(threading.Thread):
 
         t = threading.Timer(self.bouncetime, self.read, args=args)
         t.start()
+        
 
     def read(self, *args):
         pinval = GPIO.input(self.pin)

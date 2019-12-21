@@ -1,36 +1,44 @@
+from threading import Thread
+from urllib.request import Request, urlopen
+from urllib.error import URLError, HTTPError
 import time
-from urllib.request import urlopen
-from urllib.error import URLError
- 
+import os
 
-class net_ctl():
+class net_ctl(object):
     '''
     Class for checking network states
     '''
     def __init__(self):
+        self.old_status = False
+        self.run = True
         self.connected = False
-        background_thread = Thread(target=self.check_connection(), args=(net,))
-        background_thread.start()
-
+        self.net_thread = Thread(target=self.thread_check_connection, args=("http://www.prinsenhof.de", 3, 10))
+        print("Starting external thread for network is connected check...")
+        self.net_thread.start()
+  
         
-    def check_connection(self, net):
-        try:
-            urlopen('http://www.prinsenhof.de', timeout=1)
-            self.connected = True
-        except URLError as err: 
-            self.connected = False
-        time.sleep(5)
-        return net.connected
+    def check_connection(self):
+        return self.connected
+   
+    
+    def quit(self):
+        print("Quit signal send to external thread -check network connection-")
+        self.run = False
         
         
-ef foo(bar, baz):
-  print 'hello {0}'.format(bar)
-  return 'foo' + baz
-
-pool = ThreadPool(processes=1)
-
-async_result = pool.apply_async(foo, ('world', 'foo')) # tuple of args for foo
-
-# do some other stuff in the main process
-
-return_val = async_result.get()  # get the return value from your function.
+    def thread_check_connection(self, url, max_time, wait_time):
+        '''
+        Function as external thread to check if raspi has connection to url 
+        '''
+        if self.run:
+            print(f"External Thread for network check started under PID {os.getpid()}")
+        while self.run:
+            try:
+                req = Request(url)
+                urlopen(req, timeout=max_time)
+                self.connected = True
+            except URLError as err: 
+                self.connected = False
+            time.sleep(wait_time)           # dont use sleep, it holds back the closing of the programm. rewrite with microseconds + 10000 <=
+        else:
+            print("Ending thread -check network connection-")

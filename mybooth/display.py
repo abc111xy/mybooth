@@ -23,7 +23,7 @@ class draw_hud(object):
         self.s.blit(fps, (10, 0))    
         what_state = font.render("State " + str(self.State_Machine.active_state), True, pygame.Color('white'))
         self.s.blit(what_state, (200, 0)) 
-        net_state = font.render("Internet: " + str(self.net.connected), True, pygame.Color('white'))
+        net_state = font.render("Internet: " + str(self.net.check_connection()), True, pygame.Color('white'))
         self.s.blit(net_state, (self.w-200, 0))    
         self.screen.blit(self.s, (0,0))    # (0,0) are the top-left coordinates
 
@@ -40,7 +40,7 @@ class show(object):
         self.pic_arrow_down = pygame.image.load("/home/pi/mybooth/images/arrow_down_white.png")
         self.pic_arrow_down = pygame.transform.scale(self.pic_arrow_down, (130,130))
         self.pic_process = pygame.image.load("/home/pi/mybooth/images/processing.png")
-        self.pic_process = pygame.transform.scale(self.pic_process, (self.w,self.pic_process.get_height()))
+        #self.pic_process = pygame.transform.scale(self.pic_process, (self.w,self.pic_process.get_height()))
         self.picture = None
         self.pic_size = (0,0)
         self.pic_format = 0
@@ -73,7 +73,8 @@ class show(object):
             
         elif screentype == "processing":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 200)
-            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
+            screen.fill((0,0,0))
+            print("## in processing")
             screen.blit(self.pic_process, (0, 0))
             txt_working = font.render("Bearbeite  Bild",1,(255,255,255))
             screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*45)+txt_working.get_height())))
@@ -89,14 +90,13 @@ class show(object):
                 self.picture = pygame.transform.scale(self.picture, (int(h/100*70*self.pic_format),int(h/100*70)))
                 self.pic_size = self.picture.get_rect().size
             font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 100)
-            #pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             screen.fill((0,0,0))
             # picture
             screen.blit(self.picture, (int((self.w - self.pic_size[0]) / 2), 10))
             # arrow next pic
             screen.blit(self.pic_arrow_down_left, (200,h-150))
             # if network is connected
-            if self.net.connected:
+            if self.net.check_connection():
                 screen.blit(self.pic_arrow_down, ((self.w//2)-(130/2),self.h-150))
                 text_main = font2.render("Foto  runterladen",1,(255,255,255))
                 screen.blit(text_main, ((self.w//2, int(self.h-260))))
@@ -142,6 +142,15 @@ class show(object):
             text_main = font2.render("OOPS, etwas lief schief",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
 
+
+        elif screentype == "quit":
+            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
+            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
+            text_main = font2.render("Beende Programm, bitte warten...",1,(255,255,255))
+            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
+            pygame.display.update()
+            
+            
         else:
             print("undefinded screen")
                   

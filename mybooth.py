@@ -40,7 +40,7 @@ fpsClock = pygame.time.Clock()
 w = pygame.display.Info().current_w
 h = pygame.display.Info().current_h
 size = w, h
-screen = pygame.display.set_mode(size,pygame.FULLSCREEN)
+screen = pygame.display.set_mode(size) #,pygame.FULLSCREEN)
 
 sm=StateMachine(screen,path_to_pics, camera, netctl)
 sm.activate("init")
@@ -54,14 +54,15 @@ print(f"Display info: {pygame.display.Info()}")
 print(f"Display modes: {pygame.display.list_modes()}")
 
 # main loop
-while True:
+run = True
+while run:
     for event in pygame.event.get():
         print("EVENTS:" + str(event))
         if event.type == pygame.QUIT:
-            sys.exit()
+            run = False
             
         if (event.type == KEYDOWN and event.key == K_ESCAPE):# or (event.type==USEREVENT and event.button==18):
-            sys.exit()    
+            run = False   
             
         if event.type == KEYDOWN and event.key == K_f:
             pygame.display.toggle_fullscreen()
@@ -77,7 +78,7 @@ while True:
         if ((sm.active_state == "show_pic" or sm.active_state == "qr_download") and event.type==USEREVENT and event.button==22):
             sm.activate("main")    
                           
-        if (sm.active_state == "show_pic" and netctl.connected and event.type==USEREVENT and event.button==16):
+        if (sm.active_state == "show_pic" and netctl.check_connection() and event.type==USEREVENT and event.button==16):
             sm.activate("upload")  
                            
         if (sm.active_state == "main" or sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
@@ -98,5 +99,8 @@ while True:
     fpsClock.tick(FPS)
             
 # exit
-GPIO.cleanup() # Clean up
+sm.activate("quit")
+netctl.quit()
+#GPIO.cleanup() # Clean up
+sys.exit()
 
