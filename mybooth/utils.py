@@ -61,6 +61,8 @@ class net_ctl(object):
                 req = Request(url)
                 urlopen(req, timeout=max_time)
                 self.connected = True
+            except socket.timeout:
+                self.connected = False
             except URLError as err: 
                 self.connected = False
             time.sleep(wait_time)           # dont use sleep, it holds back the closing of the programm. rewrite with microseconds + 10000 <=
