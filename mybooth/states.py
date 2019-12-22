@@ -38,7 +38,8 @@ class StateMachine(object):
             # allow user inputs from buttons
             pygame.event.set_allowed(pygame.USEREVENT)
             self.active_state = "main"
-            self.show.screen(self.screen, "main")
+            # if option message that only qr downloads are possible
+            self.show.screen(self.screen, "main", "", "onlyqr")
             
         elif state == "take_photo":
             self.active_state = "take_photo"

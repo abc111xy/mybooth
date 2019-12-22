@@ -2,7 +2,7 @@ import os
 import time
 import pygame
 from pygame.locals import*
-from mybooth.utils import net_ctl
+from mybooth.utils import net_ctl, path_to_usb_drive
 
 
 def load_image(filename, w=0, h=0): 
@@ -12,6 +12,21 @@ def load_image(filename, w=0, h=0):
     if w > 0 and h > 0:     #scale image if value set
         image = pygame.transform.scale(image, (w,h))
     return image
+    
+def draw_text(text, fontfile, size, color, position_x, position_y, on_surface):
+    '''Draw text on surface
+    '''
+    w = pygame.display.Info().current_w
+    font_art = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", size)
+    text = font_art.render(text,1,color)
+    if isinstance(position_x, str):
+        if position_x == "center":
+            position_x = int((w-text.get_width()) / 2)
+        elif position_x == "right": 
+            position_x = int(w-(text.get_width()))
+        else:
+            position_x = 0
+    on_surface.blit(text, ((position_x, position_y)))
 
 
 class draw_hud(object):
@@ -42,11 +57,13 @@ class draw_hud(object):
             net_state = self.pic_wlan_connected
         else:
             net_state = self.pic_wlan_disconnected
-        #net_state = font.render("Internet: " + str(self.net.check_connection()), True, pygame.Color('white'))
         self.s.blit(net_state, (self.w-55, 5)) 
         camera_state = self.pic_camera 
         self.s.blit(camera_state, (self.w-110, 5))
-        usb_state = self.pic_usb_connected  
+        if path_to_usb_drive() == "":
+            usb_state = self.pic_usb_disconnected  
+        else:
+            usb_state = self.pic_usb_connected  
         self.s.blit(usb_state, (self.w-165, 5))    
         self.screen.blit(self.s, (0,0))    # (0,0) are the top-left coordinates
 
@@ -90,6 +107,8 @@ class show(object):
             screen.blit(self.pic_arrow_down, ((w//2)-(130/2),h-150))
             text_main = font2.render("Foto  aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
+            if args[0] == "onlyqr":
+                draw_text("Sie  benötigen  einen  QR-Code  Scanner  auf  ihrem  Handy  um  die  Bilder  herunter  zu  laden!","", 50, (255,165,9), "center", 100, screen)
             
             
         elif screentype == "countdown":
@@ -138,6 +157,7 @@ class show(object):
             txt_working = font.render("Bereite  QR-Code  für  download  vor",1,(255,255,255))
             screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*60)+txt_working.get_height())))
             pygame.display.update() #needed, cause the main loop is interrupted
+      
                         
         elif screentype == "qr_download":
             print("SHOW: qr download")
@@ -152,12 +172,11 @@ class show(object):
             # text
             text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((20, int(h-260))))
-            text_main = font2.render("Den QR Code mit einer Handy App einscannen",1,(255,255,255))
+            text_main = font2.render("Den QR Code jetzt mit einer Handy App einscannen",1,(255,255,255))
             screen.blit(text_main, ((w/2)-(text_main.get_width()/2), 10))
-            text_main = font2.render("Nutzen Sie dazu eine QR Code App aus dem App Store",1,(255,255,255))
-            screen.blit(text_main, ((w/2)-(text_main.get_width()/2), h/100*45))
-            text_main = font2.render("ihres Handys",1,(255,255,255))
-            screen.blit(text_main, ((w/2)-(text_main.get_width()/2), h/100*55))
+            draw_text("Falls Sie keinen QR-Code Scanner haben, laden Sie einen aus dem App Store ihres Handys herunter","",50,(255,255,255),"center", h/100*45,screen)
+            draw_text("Der QR-Code muss jetzt eingescannt werden und ist später nicht mehr verfügbar!","",50,(255,255,255),"center", h/100*52,screen)
+            draw_text("Die Bilder sind nur einige Tage als download verfügbar und werden dann automatisch gelöscht.","",50,(255,255,255),"center", h/100*59,screen)
 
         elif screentype == "error":
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
