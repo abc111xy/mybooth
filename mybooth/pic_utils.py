@@ -9,9 +9,9 @@ def process_pic(path_to_pics, pic_file):
     starttime = time.time()*1000
     #check file exists
     while os.path.exists(pic_file) == False:
-        if starttime+3000 <= time.time()*1000:
+        if starttime + 3 <= time.time()*1000:
             print("PROCESS: Error: Image file took to long to download from camera")
-            return ""
+            return ""  #break and return no filename
 
     # company logo
     logo = Image.open(os.getcwd()+"/images/logo.jpg", 'r')
@@ -35,13 +35,13 @@ def process_pic(path_to_pics, pic_file):
     offset = ((bg_w - img_w) // 2, 50)
     background.paste(img, offset)
     # offset of logo on background 
-    offset = (100, (bg_h - logo_h)-20)
+    offset = (img_w-300-logo.size[0], (bg_h - logo_h)-20)
     background.paste(logo, offset)
     # add text
     draw = ImageDraw.Draw(background) 
-    font = ImageFont.truetype(r'./fonts/DancingScript-Regular.ttf', 140) 
-    text = 'Weihnachten 2019'
-    draw.text((1600, bg_h-120-(font.getsize(text)[1]/2)), text, font = font, fill=(179,161,85,255)) 
+    font = ImageFont.truetype(r'./fonts/DancingScript-Bold.ttf', 170) 
+    text = 'Weihnachten 2019 im'
+    draw.text((400, bg_h-40-(font.getsize(text)[1])), text, font = font, fill=(179,161,85,255)) 
     # save new picture
     pic_time = datetime.datetime.now()
     if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
