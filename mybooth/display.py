@@ -4,27 +4,49 @@ import pygame
 from pygame.locals import*
 from mybooth.utils import net_ctl
 
-     
+
+def load_image(filename, w, h): 
+    '''Load images with scaling and converting alpha
+    '''       
+    image = pygame.image.load(os.getcwd() + "/images/" + filename).convert_alpha()
+    image = pygame.transform.scale(image, (w,h))
+    return image
+
+
 class draw_hud(object):
     def __init__(self,screen, fpsClock, State_Machine, net):
         self.screen = screen
         self.s = None
         self.fpsClock = fpsClock
         self.w = pygame.display.Info().current_w
-        self.s = pygame.Surface((self.w,20)).convert_alpha()
+        self.s = pygame.Surface((self.w,50)).convert_alpha()
         self.State_Machine = State_Machine
         self.net = net
+        self.pic_camera = load_image("camera.png", 40, 40)
+        self.pic_camera_search = load_image("camera_search.png", 40, 40)
+        self.pic_wlan_connected = load_image("wlan_connected.png", 40, 40)
+        self.pic_wlan_disconnected = load_image("wlan_disconnected.png", 40, 40)
+        self.pic_usb_connected = load_image("usb_connected.png", 40, 40)
+        self.pic_usb_disconnected = load_image("usb_disconnected.png", 40, 40)
         
         
     def update(self):
-        self.s.fill((100,100,100,125))
-        font = pygame.font.Font(None, 20)
-        fps = font.render(str(int(self.fpsClock.get_fps())) + " fps", True, pygame.Color('white'))
-        self.s.blit(fps, (10, 0))    
-        what_state = font.render("State " + str(self.State_Machine.active_state), True, pygame.Color('white'))
-        self.s.blit(what_state, (200, 0)) 
-        net_state = font.render("Internet: " + str(self.net.check_connection()), True, pygame.Color('white'))
-        self.s.blit(net_state, (self.w-200, 0))    
+        self.s.fill((254,245,223,125))
+        font = pygame.font.Font(None, 40)
+        fps = font.render(str(int(self.fpsClock.get_fps())) + " fps", True, pygame.Color('black'))
+        self.s.blit(fps, (10, 10))    
+        what_state = font.render("State: " + str(self.State_Machine.active_state), True, pygame.Color('black'))
+        self.s.blit(what_state, (200, 10)) 
+        if self.net.check_connection:
+            net_state = self.pic_wlan_connected
+        else:
+            net_state = self.pic_wlan_disconnected
+        #net_state = font.render("Internet: " + str(self.net.check_connection()), True, pygame.Color('white'))
+        self.s.blit(net_state, (self.w-55, 5)) 
+        camera_state = self.pic_camera_search 
+        self.s.blit(camera_state, (self.w-110, 5))
+        usb_state = self.pic_usb_connected  
+        self.s.blit(usb_state, (self.w-165, 5))    
         self.screen.blit(self.s, (0,0))    # (0,0) are the top-left coordinates
 
              
