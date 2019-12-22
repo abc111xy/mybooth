@@ -174,9 +174,9 @@ class show(object):
             screen.blit(text_main, ((20, int(h-260))))
             text_main = font2.render("Den QR Code jetzt mit einer Handy App einscannen",1,(255,255,255))
             screen.blit(text_main, ((w/2)-(text_main.get_width()/2), 10))
-            draw_text("Falls Sie keinen QR-Code Scanner haben, laden Sie einen aus dem App Store ihres Handys herunter","",50,(255,255,255),"center", h/100*45,screen)
-            draw_text("Der QR-Code muss jetzt eingescannt werden und ist später nicht mehr verfügbar!","",50,(255,255,255),"center", h/100*52,screen)
-            draw_text("Die Bilder sind nur einige Tage als download verfügbar und werden dann automatisch gelöscht.","",50,(255,255,255),"center", h/100*59,screen)
+            draw_text("Falls  Sie  keinen  QR-Code  Scanner  haben,  laden  Sie  einen  aus  dem  App  Store  ihres  Handys  herunter","",50,(255,255,255),"center", h/100*47,screen)
+            draw_text("Der  QR-Code  muss  jetzt  eingescannt  werden  und  ist  später  nicht  mehr  verfügbar!","",50,(255,255,255),"center", h/100*52,screen)
+            draw_text("Die  Bilder  sind  nur  einige  Tage  als  download  verfügbar  und  werden  dann  automatisch  gelöscht.","",50,(255,255,255),"center", h/100*57,screen)
 
         elif screentype == "error":
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)

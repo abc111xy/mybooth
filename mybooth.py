@@ -19,7 +19,7 @@ from mybooth.actions import action
 from mybooth.utils import net_ctl, log_setup
       
 # init values
-set_debug = True
+set_debug = False
 
 # set logging
 logger = log_setup()
