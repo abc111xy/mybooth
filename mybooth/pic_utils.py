@@ -3,6 +3,7 @@ import piexif
 import os
 import datetime
 import time
+from mybooth.utils import path_to_usb_drive
 
       
 def process_pic(path_to_pics, pic_file):
@@ -41,14 +42,21 @@ def process_pic(path_to_pics, pic_file):
     draw = ImageDraw.Draw(background) 
     font = ImageFont.truetype(r'./fonts/DancingScript-Bold.ttf', 170) 
     text = 'Weihnachten 2019 im'
-    draw.text((400, bg_h-40-(font.getsize(text)[1])), text, font = font, fill=(179,161,85,255)) 
-    # save new picture
-    pic_time = datetime.datetime.now()
-    if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
-        os.makedirs(path_to_pics + pic_time.strftime("%d.%m.%y") + "/")
-    pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
-    print("PROCESS: Pic: " + pic_name_and_path)
-    background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
+    draw.text((400, bg_h-90-(font.getsize(text)[1])), text, font = font, fill=(179,161,85,255)) 
+    pic_time = datetime.datetime.now()    
+    # save to internal memory if no usb drive exists
+    if path_to_usb_drive() == "":
+        if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
+            os.makedirs(path_to_pics + pic_time.strftime("%d.%m.%y") + "/")
+        pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
+        print("PROCESS: Pic: " + pic_name_and_path)
+        background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
+    else:
+        if not os.path.exists(path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/"):
+            os.makedirs(path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/")
+        pic_name_and_path = path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
+        print("PROCESS: Pic: " + pic_name_and_path)
+        background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
     
     # write exif into file
     write_exif(pic_name_and_path, 0, "000")
