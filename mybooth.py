@@ -23,7 +23,7 @@ set_debug = True
 
 # set logging
 logger = log_setup()
-logger.info('- Starting mybooth ----------------------------------------------')
+logger.info('Starting mybooth ----------------------------------------------')
 
 # start network check
 netctl = net_ctl()
@@ -49,12 +49,12 @@ fpsClock = pygame.time.Clock()
 w = pygame.display.Info().current_w
 h = pygame.display.Info().current_h
 size = w, h
-screen = pygame.display.set_mode((size) ,pygame.FULLSCREEN)
+screen = pygame.display.set_mode((size))# ,pygame.FULLSCREEN)
 pygame.display.set_caption('mybooth - a simple python photobooth app')
 pygame.mouse.set_visible(False)
 
 # start state machine and show first screen
-sm=StateMachine(screen,path_to_pics, camera, netctl)
+sm=StateMachine(screen,path_to_pics, camera, netctl, logger)
 sm.activate("init")
 
 # init overlay info bar
@@ -113,5 +113,6 @@ while run:
 sm.activate("quit")
 netctl.quit()
 #GPIO.cleanup() # Clean up
+logger.info("mybooth quit --------------------------------------------------")
 sys.exit()
 
