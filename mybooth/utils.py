@@ -6,6 +6,17 @@ from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 
 
+def path_to_usb_drive():
+    usb_path="/media/pi/"
+    # grab folders in usb_path
+    dirs = os.listdir(usb_path)
+    # if there are pathes, get the first one and return full path
+    if len(dirs) > 0:
+        return "/media/pi/" + dirs[0] + "/"
+    else:
+        return ""
+        
+
 def log_setup():
     logger = logging.getLogger('mybooth')
     logger.setLevel(logging.DEBUG)
