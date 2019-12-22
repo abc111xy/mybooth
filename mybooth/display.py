@@ -107,10 +107,8 @@ class show(object):
 
         elif screentype == "upload":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
-            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            background = pygame.image.load("/home/pi/mybooth/images/processing.png")
-            background = pygame.transform.scale(background, (w,h))
-            screen.blit(background, (0, 0))
+            screen.fill((0,0,0))
+            screen.blit(self.pic_process, (0, 0))
             txt_working = font.render("Bereite  QR-Code  für  download  vor",1,(255,255,255))
             screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*60)+txt_working.get_height())))
             pygame.display.update() #needed, cause the main loop is interrupted

@@ -21,6 +21,7 @@ class cam_ctl(object):
                 print("--------------------------------------------")
                 print("CAMERA not found or camera is switched off !")
                 print("Connect or switch on camera and start program again.")
+                print("Press Ctrl+C to close!")                
                 quit()
             else:
                 print(f"CAM: Error: {e}")

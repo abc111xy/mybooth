@@ -1,8 +1,21 @@
+import logging
+import time
+import os
 from threading import Thread
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
-import time
-import os
+
+
+def log_setup():
+    logger = logging.getLogger('mybooth')
+    logger.setLevel(logging.DEBUG)
+    fh = logging.FileHandler('mybooth.log')
+    fh.setLevel(logging.DEBUG)
+    logger.addHandler(fh)
+    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+    fh.setFormatter(formatter)
+    return logger
+
 
 class net_ctl(object):
     '''
