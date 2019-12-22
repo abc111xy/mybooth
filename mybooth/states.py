@@ -9,10 +9,11 @@ from mybooth.actions import action
 from mybooth.camera import cam_ctl
 from mybooth.pic_utils import process_pic, write_exif
 from mybooth.qr_upload import ftp_upload, gen_hash_filename, generate_qr_code
+from mybooth.utils import log_setup
 
 
 class StateMachine(object):
-    def __init__(self, screen, path_to_pics, camera, net):
+    def __init__(self, screen, path_to_pics, camera, net, logger):
         '''Constructor of StateMachine
           Keyword arguments:
           screen - The
@@ -24,11 +25,11 @@ class StateMachine(object):
         self.last_pic = ""
         self.camera = camera
         self.show=show(net)
+        self.logger = logger
         
 
     def activate(self, state):
-        global last_pic
-        print (f"STATE: Switching to {state}")
+        self.logger.info(f"STATE: Switching to {state}")
         if state == "init":
             self.active_state = "init"
             self.show.screen(self.screen, "init")
@@ -68,7 +69,8 @@ class StateMachine(object):
             pygame.event.set_blocked(pygame.USEREVENT)
             self.active_state = "countdown"
             self.show.screen(self.screen, "countdown")
-            action(self.screen,"countdown",3)
+            time.sleep(1)
+            #action(self.screen,"countdown",3)
             self.activate("take_photo")
 
         elif state == "upload":  
