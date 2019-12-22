@@ -5,11 +5,12 @@ from pygame.locals import*
 from mybooth.utils import net_ctl
 
 
-def load_image(filename, w, h): 
+def load_image(filename, w=0, h=0): 
     '''Load images with scaling and converting alpha
     '''       
     image = pygame.image.load(os.getcwd() + "/images/" + filename).convert_alpha()
-    image = pygame.transform.scale(image, (w,h))
+    if w > 0 and h > 0:     #scale image if value set
+        image = pygame.transform.scale(image, (w,h))
     return image
 
 
@@ -43,7 +44,7 @@ class draw_hud(object):
             net_state = self.pic_wlan_disconnected
         #net_state = font.render("Internet: " + str(self.net.check_connection()), True, pygame.Color('white'))
         self.s.blit(net_state, (self.w-55, 5)) 
-        camera_state = self.pic_camera_search 
+        camera_state = self.pic_camera 
         self.s.blit(camera_state, (self.w-110, 5))
         usb_state = self.pic_usb_connected  
         self.s.blit(usb_state, (self.w-165, 5))    
@@ -54,15 +55,16 @@ class show(object):
     def __init__(self, net):
         self.picture = None     # actual picture to show on screen 
         self.net = net
+        self.countdown_start_time = 0
         self.w = pygame.display.Info().current_w
         self.h = pygame.display.Info().current_h
         # load images
-        self.pic_arrow_down_left = pygame.image.load("/home/pi/mybooth/images/arrow_white.png")
-        self.pic_arrow_down_left = pygame.transform.scale(self.pic_arrow_down_left, (130,130))
-        self.pic_arrow_down = pygame.image.load("/home/pi/mybooth/images/arrow_down_white.png")
-        self.pic_arrow_down = pygame.transform.scale(self.pic_arrow_down, (130,130))
-        self.pic_process = pygame.image.load("/home/pi/mybooth/images/processing.png")
-        #self.pic_process = pygame.transform.scale(self.pic_process, (self.w,self.pic_process.get_height()))
+        self.pic_arrow_down_left = load_image("arrow_down_left.png", 130, 130)
+        self.pic_arrow_down = load_image("arrow_down.png", 130, 130)
+        self.pic_arrow_up = load_image("arrow_up.png", 200, 200)
+        self.pic_process = load_image("processing.png")
+        self.pic_capture_background = load_image("capture.png")
+        # picture values
         self.picture = None
         self.pic_size = (0,0)
         self.pic_format = 0
@@ -85,13 +87,15 @@ class show(object):
             self.picture = None
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 200, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            arrow = pygame.image.load("/home/pi/mybooth/images/arrow_down_white.png")
-            arrow = pygame.transform.scale(arrow, (130,130))
-            screen.blit(arrow, ((w//2)-(130/2),h-150))
+            screen.blit(self.pic_arrow_down, ((w//2)-(130/2),h-150))
             text_main = font2.render("Foto  aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
+            
+            
         elif screentype == "countdown":
-            pass
+            screen.fill((0,0,0))
+            screen.blit(self.pic_capture_background, (0, 0))
+            
             
         elif screentype == "processing":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 200)
@@ -144,9 +148,7 @@ class show(object):
             qr_code = pygame.transform.scale(qr_code, (300, 300))
             screen.blit(qr_code, ((w/2)-150, 120))
             # arrows
-            arrow = pygame.image.load("/home/pi/mybooth/images/arrow_white.png")
-            arrow = pygame.transform.scale(arrow, (130,130))
-            screen.blit(arrow, (200,h-150))
+            screen.blit(self.pic_arrow_down_left, (200,h-150))
             # text
             text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((20, int(h-260))))
