@@ -3,7 +3,7 @@ import time
 import os
 from threading import Thread
 from urllib.request import Request, urlopen
-from urllib.error import URLError, HTTPError
+import urllib.error
 
 
 def path_to_usb_drive():
@@ -61,9 +61,14 @@ class net_ctl(object):
                 req = Request(url)
                 urlopen(req, timeout=max_time)
                 self.connected = True
-            except socket.timeout:
+            except urllib.error.HTTPError as e:
+                #print(e.__dict__)
                 self.connected = False
-            except URLError as err: 
+            except urllib.error.URLError as e:
+                #print(e.__dict__)
+                self.connected = False
+            except TimeoutError as e:
+                #print(e.__dict__)
                 self.connected = False
             time.sleep(wait_time)           # dont use sleep, it holds back the closing of the programm. rewrite with microseconds + 10000 <=
         else:
