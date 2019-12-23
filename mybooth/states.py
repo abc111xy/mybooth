@@ -24,7 +24,7 @@ class StateMachine(object):
         self.pic_nr = 0
         self.last_pic = ""
         self.camera = camera
-        self.show=show(net)
+        self.show=show(net, camera)
         self.logger = logger
         self.objects = objects
         self.c_object = None
