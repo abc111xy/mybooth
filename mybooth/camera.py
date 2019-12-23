@@ -1,6 +1,10 @@
 import os
+import io
 import datetime
 from subprocess import call
+import pygame
+from PIL import Image, ImageFilter
+
 # check if lib gphoto2 exists
 try:
       import gphoto2 as gp
@@ -9,9 +13,24 @@ except Exception as e:
               
               
 class cam_ctl(object):
+    ''' init gphoto2 and check camera 
+    '''
+    IMAGE_EFFECTS = [u'none',
+                     u'blur',
+                     u'contour',
+                     u'detail',
+                     u'edge_enhance',
+                     u'edge_enhance_more',
+                     u'emboss',
+                     u'find_edges',
+                     u'smooth',
+                     u'smooth_more',
+                     u'sharpen']
+                     
     def __init__(self):
-        ''' init gphoto2 and check camera 
-        '''
+
+        self._preview_compatible = None
+        
         # check if camera can be initialised
         try:
             self.slr_camera = gp.Camera()
@@ -44,6 +63,16 @@ class cam_ctl(object):
             print(value)
             print
             n += 1
+            
+        # check if camera is preview compatible
+        try:
+            self.get_config_value('actions', 'viewfinder')
+            self._preview_compatible = True
+            print ("CAMERA: preview compatible")
+        except ValueError:
+            LOGGER.warning("The connected DSLR camera is not compatible with preview")
+            self._preview_compatible = False
+            print ("CAMERA: not preview compatible")
 
 
     def take_picture(self):
@@ -58,6 +87,9 @@ class cam_ctl(object):
 
         except Exception as e:
             print (f"CAM: Take photo error: {e}")
+            print ("###" + str(e[:5]))
+            if str(e[:5])== "[-110]":
+                print ("Kein Fokus")
             file_path = ""
         return file_path
     
@@ -84,3 +116,65 @@ class cam_ctl(object):
             print (f"CAM: Copy error: {e}")
             target = ""
         return target
+    
+    
+    def _get_preview_image(self):
+        """Capture a new preview image.
+        """
+        #rect = self.get_rect()
+        if self._preview_compatible:
+            cam_file = self.slr_camera.capture_preview()
+            image = Image.open(io.BytesIO(cam_file.get_data_and_size()))
+            # Crop to keep aspect ratio of the resolution
+            #image = image.crop(sizing.new_size_by_croping_ratio(image.size, self.resolution))
+            # Resize to fit the available space in the window
+            image = image.resize((200, 300)) #(rect.width, rect.height), 'outer'))
+        else:
+            image = Image.new('RGB', (rect.width, rect.height), color=(0, 0, 0))
+        return pygame.image.fromstring(image.tobytes(), image.size, image.mode)
+        
+
+    def preview(self):
+        """Start preview.
+        """
+        print("CAMERA: Staring preview")
+        if self._preview_compatible:
+            self.set_config_value('actions', 'viewfinder', 1)
+            return self._get_preview_image()
+            
+   
+    def set_config_value(self, section, option, value):
+        """Set camera configuration. This method don't send the updated
+        configuration to the camera (avoid connection flooding if several
+        values have to be changed)
+        """
+        try:
+            #LOGGER.debug('Setting option %s/%s=%s', section, option, value)
+            config = self.slr_camera.get_config()
+            child = config.get_child_by_name(section).get_child_by_name(option)
+            if child.get_type() == gp.GP_WIDGET_RADIO:
+                choices = [c for c in child.get_choices()]
+            else:
+                choices = None
+            data_type = type(child.get_value())
+            value = data_type(value)  # Cast value
+            if choices and value not in choices:
+                print(
+                    "Invalid value '%s' for option %s (possible choices: %s), trying to set it anyway", value, option, choices)
+            child.set_value(value)
+            self.slr_camera.set_config(config)
+        except gp.GPhoto2Error as ex:
+            print('Unsupported option %s/%s=%s (%s), configure your DSLR manually', section, option, value, ex)
+
+                 
+    def get_config_value(self, section, option):
+        """Get camera configuration option.
+        """
+        try:
+            config = self.slr_camera.get_config()
+            child = config.get_child_by_name(section).get_child_by_name(option)
+            value = child.get_value()
+            #LOGGER.debug('Getting option %s/%s=%s', section, option, value)
+            return value
+        except gp.GPhoto2Error:
+            raise ValueError('Unknown option {}/{}'.format(section, option))
