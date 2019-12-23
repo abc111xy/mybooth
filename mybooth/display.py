@@ -3,6 +3,7 @@ import time
 import pygame
 from pygame.locals import*
 from mybooth.utils import net_ctl, path_to_usb_drive
+from mybooth.camera import cam_ctl
 
 
 def load_image(filename, w=0, h=0): 
@@ -55,7 +56,7 @@ class draw_hud(object):
         self.s.blit(fps, (10, 10))    
         what_state = font.render("State: " + str(self.State_Machine.active_state), True, pygame.Color('black'))
         self.s.blit(what_state, (200, 10)) 
-        if self.net.check_connection:
+        if self.net.check_connection():
             net_state = self.pic_wlan_connected
         else:
             net_state = self.pic_wlan_disconnected
@@ -72,9 +73,10 @@ class draw_hud(object):
 
              
 class show(object):
-    def __init__(self, net):
+    def __init__(self, net, cam):
         self.picture = None     # actual picture to show on screen 
         self.net = net
+        self.cam = cam
         self.countdown_start_time = 0
         self.w = pygame.display.Info().current_w
         self.h = pygame.display.Info().current_h
@@ -101,6 +103,7 @@ class show(object):
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             text_main = font2.render("und  Fotobox  +  Beleuchtung  einrichten",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h+text_main.get_height())//2))
+            #screen.blit(self.cam.preview(), (100, 100))  Preview image
             
         elif screentype == "main":
             self.picture = None
@@ -109,16 +112,18 @@ class show(object):
             screen.blit(self.pic_arrow_down, ((w//2)-(130/2),h-150))
             text_main = font2.render("Foto  aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
-            print(f"Main args: {args}")
             if len(args) > 0: 
                 if args[0] == "onlyqr":
-                    draw_text("Sie  benötigen  einen  QR-Code  Scanner  auf  ihrem  Handy  um  die  Bilder  herunter  zu  laden!","", 50, (255,165,9), "center", 100, screen)
+                    draw_text("Sie  benötigen  eine  QR-Code  Scanner  App  auf  ihrem  Handy  um  die  Bilder  herunter  zu  laden!","", 50, (255,165,9), "center", 100, screen)
                 
 
         elif screentype == "take_photo":
             screen.fill((0,0,0))
             screen.blit(self.pic_capture_background, (0, 0))
-            draw_text("Lächeln", "", 500, (255,255,255), "center", h/100*47, screen)
+            draw_text("Lächeln", "", 500, (255,255,255), "center", 90, screen)
+            # arrow next pic
+            screen.blit(self.pic_arrow_up, (w/2-100,0))
+            time.sleep(.5)
             pygame.display.update() #needed, cause the main loop is interrupted
             
                         
