@@ -5,7 +5,7 @@ import time
 import pygame
 import shutil
 from mybooth.display import show
-from mybooth.actions import action
+from mybooth.actions import SpriteAnimation, Countdown
 from mybooth.camera import cam_ctl
 from mybooth.pic_utils import process_pic, write_exif
 from mybooth.qr_upload import ftp_upload, gen_hash_filename, generate_qr_code
@@ -13,7 +13,7 @@ from mybooth.utils import log_setup
 
 
 class StateMachine(object):
-    def __init__(self, screen, path_to_pics, camera, net, logger):
+    def __init__(self, screen, path_to_pics, camera, net, logger, objects):
         '''Constructor of StateMachine
           Keyword arguments:
           screen - The
@@ -26,9 +26,13 @@ class StateMachine(object):
         self.camera = camera
         self.show=show(net)
         self.logger = logger
+        self.objects = objects
+        self.c_object = None
         
 
     def activate(self, state):
+        ''' Do what should happen when a state is activated 
+        '''
         self.logger.info(f"STATE: Switching to {state}")
         if state == "init":
             self.active_state = "init"
@@ -43,6 +47,7 @@ class StateMachine(object):
             
         elif state == "take_photo":
             self.active_state = "take_photo"
+            self.show.screen(self.screen, "take_photo")
             self.last_pic = self.camera.take_picture()
             if self.last_pic == "":
                 self.activate("error")
@@ -50,7 +55,7 @@ class StateMachine(object):
                 self.pic_nr+=1
                 self.activate("processing")
                 
-        elif state == "wait":
+        elif state == "wait":       #depricated
             self.active_state = "wait"
             
         elif state == "processing":
@@ -70,9 +75,8 @@ class StateMachine(object):
             pygame.event.set_blocked(pygame.USEREVENT)
             self.active_state = "countdown"
             self.show.screen(self.screen, "countdown")
-            time.sleep(1)
-            #action(self.screen,"countdown",3)
-            self.activate("take_photo")
+            self.c_object = Countdown(3, 500, 710, 100, 1, self.screen)
+            self.objects.append(self.c_object)
 
         elif state == "upload":  
             self.active_state = "upload"
@@ -120,8 +124,27 @@ class StateMachine(object):
         
         
     def update(self):
+        '''Update screen backgrounds of states
+        '''
         if self.active_state == "show_pic":
             self.show.screen(self.screen, "show", self.last_pic)
+        elif self.active_state == "init":
+            self.show.screen(self.screen, "init")
+        elif self.active_state == "main":
+            # if modus nur qr download
+            self.show.screen(self.screen, "main", "", "onlyqr")
+            #self.show.screen(self.screen, "main")
+        elif self.active_state == "upload":
+            self.show.screen(self.screen, "upload")
+        elif self.active_state == "countdown":
+            self.show.screen(self.screen, "countdown")
+            if not self.c_object in self.objects:
+                print("FINISCHED")
+                self.activate("take_photo")
+            else:
+                print("warte auf contdown")
+        elif self.active_state == "qr_download":
+            self.show.screen(self.screen, "qr_download")
         else:
             pass
         
