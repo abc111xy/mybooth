@@ -19,7 +19,6 @@ from mybooth.actions import SpriteAnimation, Countdown
 from mybooth.utils import net_ctl, log_setup
       
 # init values
-set_debug = True
 objects = []
 
 # set logging
@@ -34,6 +33,7 @@ pygame.init()
 pygame.font.init()
 
 #loadconfig()
+set_debug = False
 path_to_pics = str(Path.home()) + "/Pictures/fotobox/"
 
 #init GPIO handling
@@ -50,9 +50,8 @@ fpsClock = pygame.time.Clock()
 w = pygame.display.Info().current_w
 h = pygame.display.Info().current_h
 size = w, h
-screen = pygame.display.set_mode((size))# ,pygame.FULLSCREEN)
+screen = pygame.display.set_mode((size)) # ,pygame.FULLSCREEN)
 pygame.display.set_caption('mybooth - a simple python photobooth app')
-pygame.mouse.set_visible(False)
 
 # start state machine and show first screen
 sm=StateMachine(screen,path_to_pics, camera, netctl, logger, objects)
@@ -74,6 +73,16 @@ while run:
             print("EVENTS:" + str(event))
  
         if event.type == pygame.KEYDOWN:
+            # debug mode on/off
+            if event.key == pygame.K_d:
+                if set_debug:
+                    set_debug = False
+                    pygame.mouse.set_visible(False)
+                else:
+                    set_debug = True
+                    pygame.mouse.set_visible(True)
+            
+            # fullscreen toggle
             if event.key == pygame.K_f:
                 pygame.display.toggle_fullscreen()
                 w = pygame.display.Info().current_w
@@ -147,7 +156,7 @@ while run:
                 pass
 
         # Hardware button events
-        if (event.type == pygame.QUIT) or (event.type == KEYDOWN and event.key == K_ESCAPE) or (event.type==USEREVENT and event.button==18):
+        if (event.type == pygame.QUIT) or (event.type == KEYDOWN and event.key == K_ESCAPE): # or (event.type==USEREVENT and event.button==18):
             run = False  
 
         if ((sm.active_state == "show_pic" or sm.active_state == "qr_download") and event.type==USEREVENT and event.button==22):
@@ -156,9 +165,12 @@ while run:
         if (sm.active_state == "show_pic" and netctl.check_connection() and event.type==USEREVENT and event.button==16):
             sm.activate("upload")  
                            
-        if (sm.active_state == "main" or sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
+        if (sm.active_state == "main") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
             sm.activate("countdown")
-        print (f"objectlist: {objects}")
+        
+        if (sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
+            sm.activate("countdown")
+            pygame.mouse.set_visible(False)
      
     #update background screen depending on state
     sm.update()
