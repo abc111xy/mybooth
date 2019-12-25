@@ -55,7 +55,7 @@ class StateMachine(object):
                 self.pic_nr+=1
                 self.activate("processing")
                 
-        elif state == "wait":       #depricated
+        elif state == "wait":       #unused
             self.active_state = "wait"
             
         elif state == "processing":
@@ -75,20 +75,24 @@ class StateMachine(object):
             pygame.event.set_blocked(pygame.USEREVENT)
             self.active_state = "countdown"
             self.show.screen(self.screen, "countdown")
-            self.c_object = Countdown(3, 500, 710, 100, 1, self.screen)
-            self.objects.append(self.c_object)
+            self.c_object = Countdown(6, 500, 710, 350, 1, self.screen)
+            self.objects.append(self.c_object) # add countdown animation to animation object list
 
         elif state == "upload":  
             self.active_state = "upload"
             self.show.screen(self.screen, "upload")
             # create hashed name
             hashed_filename = gen_hash_filename(self.last_pic)
+            print ("hash")
             # add exif to picture
             write_exif(self.last_pic, self.pic_nr, hashed_filename)
+            print ("exif")
             # generate upload file with hashed name
             shutil.copyfile(self.last_pic, os.getcwd() + "/" + hashed_filename)
+            print("copy")
             # generate download qr code
             generate_qr_code("www.prinsenhof.de/~fotobox/"+hashed_filename,"./link.png")
+            print("qr")
             # upload picture
             if ftp_upload(os.getcwd() + "/" + hashed_filename,"","ftp.prinsenhof.de","fotobox","7jG3P\j5-!J3"):
                 # remove upload file    

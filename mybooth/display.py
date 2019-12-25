@@ -47,15 +47,16 @@ class draw_hud(object):
         self.pic_wlan_disconnected = load_image("wlan_disconnected.png", 40, 40)
         self.pic_usb_connected = load_image("usb_connected.png", 40, 40)
         self.pic_usb_disconnected = load_image("usb_disconnected.png", 40, 40)
+        self.pic_shutdown = load_image("shutdown.png", 40, 40)
         
         
     def update(self):
         self.s.fill((254,245,223)) #,125))
         font = pygame.font.Font(None, 40)
         fps = font.render(str(int(self.fpsClock.get_fps())) + " fps", True, pygame.Color('black'))
-        self.s.blit(fps, (10, 10))    
-        what_state = font.render("State: " + str(self.State_Machine.active_state), True, pygame.Color('black'))
-        self.s.blit(what_state, (200, 10)) 
+        self.s.blit(fps, (100, 10))    
+        what_state = font.render("STATE: " + str(self.State_Machine.active_state), True, pygame.Color('black'))
+        self.s.blit(what_state, (250, 10)) 
         if self.net.check_connection():
             net_state = self.pic_wlan_connected
         else:
@@ -68,6 +69,7 @@ class draw_hud(object):
         else:
             usb_state = self.pic_usb_connected  
         self.s.blit(usb_state, (self.w-165, 5))  
+        self.s.blit(self.pic_shutdown, (10, 5)) 
         #self.s.convert_alpha()  
         self.screen.blit(self.s, (0,0))    # (0,0) are the top-left coordinates
 
@@ -103,7 +105,7 @@ class show(object):
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             text_main = font2.render("und  Fotobox  +  Beleuchtung  einrichten",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h+text_main.get_height())//2))
-            #screen.blit(self.cam.preview(), (100, 100))  Preview image
+            
             
         elif screentype == "main":
             self.picture = None
@@ -130,6 +132,7 @@ class show(object):
         elif screentype == "countdown":
             screen.fill((0,0,0))
             screen.blit(self.pic_capture_background, (0, 0))
+            screen.blit(self.cam.preview(), ((w-self.cam.preview().get_width())/2, 100))  # Load preview image
             
             
         elif screentype == "processing":

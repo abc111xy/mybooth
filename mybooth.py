@@ -8,6 +8,7 @@ import datetime
 import os
 import json
 import logging
+import subprocess
 from pathlib import Path
 from mybooth.control import init_gpio
 from mybooth.qr_upload import gen_hash_filename, generate_qr_code, ftp_upload 
@@ -50,7 +51,7 @@ fpsClock = pygame.time.Clock()
 w = pygame.display.Info().current_w
 h = pygame.display.Info().current_h
 size = w, h
-screen = pygame.display.set_mode((size)) # ,pygame.FULLSCREEN)
+screen = pygame.display.set_mode((size) ,pygame.FULLSCREEN)
 pygame.display.set_caption('mybooth - a simple python photobooth app')
 
 # start state machine and show first screen
@@ -69,6 +70,8 @@ run = True
 
 while run:
     for event in pygame.event.get():
+        m_pos_x = pygame.mouse.get_pos()[0]
+        m_pos_y = pygame.mouse.get_pos()[1]
         if set_debug:               # in debug log every new event
             print("EVENTS:" + str(event))
  
@@ -137,11 +140,13 @@ while run:
         if event.type == pygame.MOUSEBUTTONUP:
             # if the left button is released
             if event.button == 1:
-                pass
+                if set_debug = True and m_pos_x[0] => 10 and m_pos_x <= 50 and m_pos_y => 5 and m_pos_y <= 45:
+                    run = False
+                    shutdown = True
 
             # if the middle button is released
             elif event.button == 2:
-                run=False
+                pass
 
             # if the right button is released
             elif event.button == 3:
@@ -155,10 +160,11 @@ while run:
             elif event.button == 5:
                 pass
 
-        # Hardware button events
+        # Keyboard quit
         if (event.type == pygame.QUIT) or (event.type == KEYDOWN and event.key == K_ESCAPE): # or (event.type==USEREVENT and event.button==18):
             run = False  
-
+            
+        # Hardware button events
         if ((sm.active_state == "show_pic" or sm.active_state == "qr_download") and event.type==USEREVENT and event.button==22):
             sm.activate("main")    
                           
@@ -198,7 +204,11 @@ sm.activate("quit")
 netctl.quit()
 #GPIO.cleanup() # Clean up
 logger.info("mybooth quit --------------------------------------------------")
-sys.exit()
+
+if shutdown:
+    subprocess.call(["sudo poweroff"])
+else:
+    sys.exit()
 
 
    

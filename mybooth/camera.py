@@ -31,6 +31,8 @@ class cam_ctl(object):
 
         self._preview_compatible = None
         
+        callback_obj = gp.check_result(gp.use_python_logging())
+         
         # check if camera can be initialised
         try:
             self.slr_camera = gp.Camera()
@@ -80,16 +82,23 @@ class cam_ctl(object):
         take photo and return path where picture is stored
         '''
         print('CAM: Capturing image')
+        if self._preview_compatible:
+            self.set_config_value('actions', 'viewfinder', 0)
+
+        #effect = str(effect).lower()
+        #if effect not in self.IMAGE_EFFECTS:
+        #    raise ValueError("Invalid capture effect '{}' (choose among {})".format(effect, self.IMAGE_EFFECTS))
+
         try:
             # take picture and get path on camera
             file_path = self.slr_camera.capture(gp.GP_CAPTURE_IMAGE)
+            #self._captures[filename] = (self._cam.capture(gp.GP_CAPTURE_IMAGE), effect)
             print(f'CAM: Camera file path: {file_path.folder}/{file_path.name}')
 
         except Exception as e:
             print (f"CAM: Take photo error: {e}")
-            print ("###" + str(e[:5]))
-            if str(e[:5])== "[-110]":
-                print ("Kein Fokus")
+            if str(e)[:6]== "[-110]":
+                print ("CAM: Got no camera focus")
             file_path = ""
         return file_path
     
@@ -115,6 +124,15 @@ class cam_ctl(object):
         except Exception as e:
             print (f"CAM: Copy error: {e}")
             target = ""
+            
+        #logging.debug('** camera delete')
+        #retval = gp.gp_camera_file_delete(self.camera, 
+        #                cam_path.folder, cam_path.name, context)
+        #if retval != GP_OK:
+        #    logging.error('delete error')
+        #else:
+        #    logging.debug("delete complete")
+        #gp.gp_file_unref(cam_file)
         return target
     
     
@@ -125,10 +143,10 @@ class cam_ctl(object):
         if self._preview_compatible:
             cam_file = self.slr_camera.capture_preview()
             image = Image.open(io.BytesIO(cam_file.get_data_and_size()))
-            # Crop to keep aspect ratio of the resolution
-            #image = image.crop(sizing.new_size_by_croping_ratio(image.size, self.resolution))
-            # Resize to fit the available space in the window
-            image = image.resize((200, 300)) #(rect.width, rect.height), 'outer'))
+            img_w, img_h = image.size
+            img_format = img_w / img_h
+            # print (f"CAM: preview size {img_w}x{img_h}")
+            image = image.resize((int(img_w / 2), int(img_h / 2)))
         else:
             image = Image.new('RGB', (rect.width, rect.height), color=(0, 0, 0))
         return pygame.image.fromstring(image.tobytes(), image.size, image.mode)
@@ -137,7 +155,7 @@ class cam_ctl(object):
     def preview(self):
         """Start preview.
         """
-        print("CAMERA: Staring preview")
+        print("CAM: Staring preview")
         if self._preview_compatible:
             self.set_config_value('actions', 'viewfinder', 1)
             return self._get_preview_image()
