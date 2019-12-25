@@ -210,7 +210,16 @@ class show(object):
             text_main = font2.render("Beende Programm, bitte warten...",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             pygame.display.update() #needed, cause the main loop is quit
-            
+
+
+        elif screentype == "shutdown":
+            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
+            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
+            text_main = font2.render("Fahre Fotobox herunter, bitte warten und erst",1,(255,255,255))
+            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
+            text_main = font2.render("ausschalten wenn Monitor im Standby!",1,(255,255,255))
+            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
+            pygame.display.update() #needed, cause the main loop is quit            
             
         else:
             print("undefinded screen")

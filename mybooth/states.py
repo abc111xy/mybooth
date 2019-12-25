@@ -123,6 +123,10 @@ class StateMachine(object):
         elif state == "quit":
             self.active_state = "quit"
             self.show.screen(self.screen, "quit")
+  
+        elif state == "shutdown":
+            self.active_state = "shutdown"
+            self.show.screen(self.screen, "shutdown")
             
         return self.active_state
         

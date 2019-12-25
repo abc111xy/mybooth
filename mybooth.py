@@ -140,7 +140,7 @@ while run:
         if event.type == pygame.MOUSEBUTTONUP:
             # if the left button is released
             if event.button == 1:
-                if set_debug = True and m_pos_x[0] => 10 and m_pos_x <= 50 and m_pos_y => 5 and m_pos_y <= 45:
+                if set_debug == True and (m_pos_x >= 10) and (m_pos_x <= 50) and (m_pos_y >= 5) and (m_pos_y <= 45):
                     run = False
                     shutdown = True
 
@@ -200,13 +200,18 @@ while run:
     pygame.display.update()
             
 # exit
-sm.activate("quit")
+if shutdown:
+    sm.activate("shutdown")
+else:
+    sm.activate("quit")
 netctl.quit()
 #GPIO.cleanup() # Clean up
 logger.info("mybooth quit --------------------------------------------------")
 
 if shutdown:
-    subprocess.call(["sudo poweroff"])
+    #subprocess.call(["sudo poweroff"])
+    os.system("shutdown /s /t 1");
+    print("Fahre die Fotobox runter. Bitte mit dem ausschlaten warten bis der Bildschirm sich abschaltet!") 
 else:
     sys.exit()
 
