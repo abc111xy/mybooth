@@ -83,7 +83,7 @@ class Countdown(object):
         for x in range(countdown_time,0,-1):
             self.frames.append(str(x))
         self.frames.append(" ")
-        self.image = draw_text(self.frames[self.act_frame], "", 500, (255,255,255), pos_w, pos_h, self.screen)
+        self.image = draw_text(self.frames[self.act_frame], "", 400, (255,255,255), pos_w, pos_h, self.screen)
         self.rect = self.image.get_rect()
         self.rect.topleft = (pos_w, pos_h)
         self.fps = fps
@@ -98,7 +98,7 @@ class Countdown(object):
         self.time += time_passed
         if self.time >= self.change_time:
             self.act_frame = (self.act_frame + 1) % len(self.frames)
-            self.image = draw_text(self.frames[self.act_frame], "", 500, (255,255,255), self.pos_h, self.pos_w, self.screen)
+            self.image = draw_text(self.frames[self.act_frame], "", 400, (255,255,255), self.pos_h, self.pos_w, self.screen)
             self.time = 0
         # on end of frames set status false
         if self.act_frame + 1 == len(self.frames):

@@ -13,7 +13,7 @@ from mybooth.utils import log_setup
 
 
 class StateMachine(object):
-    def __init__(self, screen, path_to_pics, camera, net, logger, objects):
+    def __init__(self, screen, path_to_pics, camera, net, logger, objects, object_areas):
         '''Constructor of StateMachine
           Keyword arguments:
           screen - The
@@ -24,7 +24,7 @@ class StateMachine(object):
         self.pic_nr = 0
         self.last_pic = ""
         self.camera = camera
-        self.show=show(net, camera)
+        self.show=show(net, camera, object_areas, logger)
         self.logger = logger
         self.objects = objects
         self.c_object = None
@@ -54,20 +54,17 @@ class StateMachine(object):
             else:
                 self.pic_nr+=1
                 self.activate("processing")
-                
-        elif state == "wait":       #unused
-            self.active_state = "wait"
             
         elif state == "processing":
             self.active_state = "processing"
             self.show.screen(self.screen, "processing")
             self.last_pic = self.camera.copy_picture(self.path_to_pics + "raw/", self.last_pic)
             if self.last_pic == "":
-                print("PROCESSING: Error: Could not copy picture from camera to mybooth")
+                self.logger.error("PROCESSING: Error: Could not copy picture from camera to mybooth")
                 self.activate("error")
                 return self.active_state
             else:
-                self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic)
+                self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic, self.logger)
                 self.activate("show_pic")
             
         elif state == "countdown":
@@ -83,23 +80,27 @@ class StateMachine(object):
             self.show.screen(self.screen, "upload")
             # create hashed name
             hashed_filename = gen_hash_filename(self.last_pic)
-            print ("hash")
+            if set_debug:
+                logger.debug("UPLOAD: generating hash")
             # add exif to picture
             write_exif(self.last_pic, self.pic_nr, hashed_filename)
-            print ("exif")
+            if set_debug:
+                self.logger.debug("UPLOAD: adding exif")
             # generate upload file with hashed name
             shutil.copyfile(self.last_pic, os.getcwd() + "/" + hashed_filename)
-            print("copy")
+            if set_debug:
+                self.logger.debug("UPLOAD: copy filename to hashed upload name")
             # generate download qr code
             generate_qr_code("www.prinsenhof.de/~fotobox/"+hashed_filename,"./link.png")
-            print("qr")
+            if set_debug:
+                self.logger.debug("UPLOAD: generating qr-code")
             # upload picture
             if ftp_upload(os.getcwd() + "/" + hashed_filename,"","ftp.prinsenhof.de","fotobox","7jG3P\j5-!J3"):
                 # remove upload file    
                 os.remove(os.getcwd() + "/" + hashed_filename)
                 self.activate("qr_download")
             else:
-                print("FTP: upload error")
+                self.logger.error("FTP: upload error")
                 # remove upload file    
                 os.remove(os.getcwd() + "/" + hashed_filename)
                 self.activate("main")
@@ -117,8 +118,9 @@ class StateMachine(object):
         elif state == "error":
             self.active_state = "error"
             self.show.screen(self.screen, "error")
-            time.sleep(3)
+            time.sleep(4)
             self.activate("main")
+            self.logger.error("ERROR: showing error screen")
             
         elif state == "quit":
             self.active_state = "quit"
@@ -147,10 +149,7 @@ class StateMachine(object):
         elif self.active_state == "countdown":
             self.show.screen(self.screen, "countdown")
             if not self.c_object in self.objects:
-                print("FINISCHED")
                 self.activate("take_photo")
-            else:
-                print("warte auf contdown")
         elif self.active_state == "qr_download":
             self.show.screen(self.screen, "qr_download")
         else:

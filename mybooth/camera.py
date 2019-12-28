@@ -9,7 +9,8 @@ from PIL import Image, ImageFilter
 try:
       import gphoto2 as gp
 except Exception as e:
-      print("gphoto2 lib not found")
+      #logger.error("gphoto2 lib not found")
+      print("ERROR: gphoto2 lib not found -> no photos can be taken!")
               
               
 class cam_ctl(object):
@@ -27,8 +28,8 @@ class cam_ctl(object):
                      u'smooth_more',
                      u'sharpen']
                      
-    def __init__(self):
-
+    def __init__(self, logger):
+        self.logger = logger
         self._preview_compatible = None
         
         callback_obj = gp.check_result(gp.use_python_logging())
@@ -42,10 +43,12 @@ class cam_ctl(object):
                 print("--------------------------------------------")
                 print("CAMERA not found or camera is switched off !")
                 print("Connect or switch on camera and start program again.")
-                print("Press Ctrl+C to close!")                
+                print("Press Ctrl+C to close!")
+                self.logger.error("CAM: Camera not found")              
                 quit()
             else:
-                print(f"CAM: Error: {e}")
+                print(f"CAM: {e}")
+                self.logger.error(f"CAM: {e}")
                 
         # detect camera
         if hasattr(gp, 'gp_camera_autodetect'):
@@ -72,7 +75,7 @@ class cam_ctl(object):
             self._preview_compatible = True
             print ("CAMERA: preview compatible")
         except ValueError:
-            LOGGER.warning("The connected DSLR camera is not compatible with preview")
+            self.logger.warning("The connected DSLR camera is not compatible with preview")
             self._preview_compatible = False
             print ("CAMERA: not preview compatible")
 
@@ -81,7 +84,7 @@ class cam_ctl(object):
         '''
         take photo and return path where picture is stored
         '''
-        print('CAM: Capturing image')
+        self.logger.info('CAM: Capturing image')
         if self._preview_compatible:
             self.set_config_value('actions', 'viewfinder', 0)
 
@@ -93,12 +96,12 @@ class cam_ctl(object):
             # take picture and get path on camera
             file_path = self.slr_camera.capture(gp.GP_CAPTURE_IMAGE)
             #self._captures[filename] = (self._cam.capture(gp.GP_CAPTURE_IMAGE), effect)
-            print(f'CAM: Camera file path: {file_path.folder}/{file_path.name}')
+            self.logger.debug(f'CAM: Camera file path: {file_path.folder}/{file_path.name}')
 
         except Exception as e:
-            print (f"CAM: Take photo error: {e}")
+            self.logger.error(f"CAM: Take photo error: {e}")
             if str(e)[:6]== "[-110]":
-                print ("CAM: Got no camera focus")
+                self.logger.error("CAM: Got no camera focus")
             file_path = ""
         return file_path
     
@@ -109,20 +112,20 @@ class cam_ctl(object):
         Return path where raw image is stored
         '''
         try:
-            print (f"pic path on camera {file_path}")
+            self.logger.debug(f"pic path on camera {file_path}")
             # date+time for picture file name
             pic_time = datetime.datetime.now()
             # check if date folder exists
             if not os.path.exists(store_to + pic_time.strftime("%d.%m.%y") + "/"):
-                print(f"CAM: Copy picture: Create date folder for pictures")
+                self.logger.info(f"CAM: Copy picture: Create date folder for pictures")
                 os.makedirs(store_to + pic_time.strftime("%d.%m.%y") + "/")
             target = store_to + pic_time.strftime("%d.%m.%y") + "/" + pic_time.strftime("%H-%M-%S") + ".jpg"
-            print('CAM: Copying image to', target)
+            self.logger.debug(f'CAM: Copying image to {target}')
             camera_file = self.slr_camera.file_get(
                 file_path.folder, file_path.name, gp.GP_FILE_TYPE_NORMAL)
             camera_file.save(target)
         except Exception as e:
-            print (f"CAM: Copy error: {e}")
+            self.logger.error(f"CAM: Copy error: {e}")
             target = ""
             
         #logging.debug('** camera delete')
@@ -145,7 +148,6 @@ class cam_ctl(object):
             image = Image.open(io.BytesIO(cam_file.get_data_and_size()))
             img_w, img_h = image.size
             img_format = img_w / img_h
-            # print (f"CAM: preview size {img_w}x{img_h}")
             image = image.resize((int(img_w / 2), int(img_h / 2)))
         else:
             image = Image.new('RGB', (rect.width, rect.height), color=(0, 0, 0))
@@ -155,7 +157,6 @@ class cam_ctl(object):
     def preview(self):
         """Start preview.
         """
-        print("CAM: Staring preview")
         if self._preview_compatible:
             self.set_config_value('actions', 'viewfinder', 1)
             return self._get_preview_image()
@@ -177,12 +178,11 @@ class cam_ctl(object):
             data_type = type(child.get_value())
             value = data_type(value)  # Cast value
             if choices and value not in choices:
-                print(
-                    "Invalid value '%s' for option %s (possible choices: %s), trying to set it anyway", value, option, choices)
+                self.logger.warning("Invalid value '%s' for option %s (possible choices: %s), trying to set it anyway", value, option, choices)
             child.set_value(value)
             self.slr_camera.set_config(config)
         except gp.GPhoto2Error as ex:
-            print('Unsupported option %s/%s=%s (%s), configure your DSLR manually', section, option, value, ex)
+            self.logger.warning('Unsupported option %s/%s=%s (%s), configure your DSLR manually', section, option, value, ex)
 
                  
     def get_config_value(self, section, option):

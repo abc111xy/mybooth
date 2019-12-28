@@ -6,12 +6,12 @@ import time
 from mybooth.utils import path_to_usb_drive
 
       
-def process_pic(path_to_pics, pic_file):
+def process_pic(path_to_pics, pic_file, logger):
     starttime = time.time()*1000
     #check file exists
     while os.path.exists(pic_file) == False:
         if starttime + 3 <= time.time()*1000:
-            print("PROCESS: Error: Image file took to long to download from camera")
+            logger.error("PROCESS: Error: Image file took to long to download from camera")
             return ""  #break and return no filename
 
     # company logo
@@ -41,7 +41,7 @@ def process_pic(path_to_pics, pic_file):
     # add text
     draw = ImageDraw.Draw(background) 
     font = ImageFont.truetype(r'./fonts/DancingScript-Bold.ttf', 170) 
-    text = 'Weihnachten 2019 im'
+    text = 'Sylvester 2020 im'
     draw.text((400, bg_h-90-(font.getsize(text)[1])), text, font = font, fill=(179,161,85,255)) 
     pic_time = datetime.datetime.now()    
     # save to internal memory if no usb drive exists
@@ -49,21 +49,21 @@ def process_pic(path_to_pics, pic_file):
         if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
             os.makedirs(path_to_pics + pic_time.strftime("%d.%m.%y") + "/")
         pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
-        print("PROCESS: Pic: " + pic_name_and_path)
+        logger.info("PROCESS: Pic: " + pic_name_and_path)
         background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
     else:
         if not os.path.exists(path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/"):
             os.makedirs(path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/")
         pic_name_and_path = path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
-        print("PROCESS: Pic: " + pic_name_and_path)
+        logger.info("PROCESS: Pic: " + pic_name_and_path)
         background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
     
     # write exif into file
-    write_exif(pic_name_and_path, 0, "000")
+    write_exif(pic_name_and_path, 0, "000", logger)
     return pic_name_and_path
       
       
-def write_exif(filename, capture_nbr, pic_id):
+def write_exif(filename, capture_nbr, pic_id, logger):
 	"""Adding Exif data to image files
 	"""
 	try:
@@ -89,9 +89,9 @@ def write_exif(filename, capture_nbr, pic_id):
 		#exif_dict["GPS"][piexif.ImageIFD.GPSLatitude] = ()
 		#exif_dict["GPS"][piexif.ImageIFD.GPSLongitude] = ()	
 		exif_bytes = piexif.dump(exif_dict)
-		print("EXIF: adding metadata to image file")
+		logger.info("EXIF: adding metadata to image file")
 		im.save(filename, "jpeg", exif=exif_bytes)
 	except Exception as e:
 		#LOGGER.warning(f"EXIF: couldn't add exif informations to picture [{e}]")
-		print(f"EXIF: couldn't add exif informations to picture [{e}]")
+		logger.warning(f"EXIF: couldn't add exif informations to picture [{e}]")
     

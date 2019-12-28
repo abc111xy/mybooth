@@ -1,5 +1,8 @@
 #! /etc/python
 
+''' ZUM STARTEN OBEN DEN PAPIERFLIEGER ANKLICKEN !!!!
+'''
+
 import pygame
 import sys
 import time
@@ -18,9 +21,11 @@ from mybooth.camera import cam_ctl
 from mybooth.display import show, draw_hud
 from mybooth.actions import SpriteAnimation, Countdown
 from mybooth.utils import net_ctl, log_setup
-      
+    
+time.sleep(5)
 # init values
 objects = []
+object_areas = []
 
 # set logging
 logger = log_setup()
@@ -41,21 +46,22 @@ path_to_pics = str(Path.home()) + "/Pictures/fotobox/"
 init_gpio()
 
 #init camera
-camera = cam_ctl()
+camera = cam_ctl(logger)
 
 # set framerate setting
 FPS = 60                        #frames per second setting
 fpsClock = pygame.time.Clock()
       
 # set pygame screen mode
+logger.info('SCREEN: setting up screen')
 w = pygame.display.Info().current_w
 h = pygame.display.Info().current_h
 size = w, h
-screen = pygame.display.set_mode((size) ,pygame.FULLSCREEN)
+screen = pygame.display.set_mode((size))# ,pygame.FULLSCREEN)
 pygame.display.set_caption('mybooth - a simple python photobooth app')
 
 # start state machine and show first screen
-sm=StateMachine(screen,path_to_pics, camera, netctl, logger, objects)
+sm=StateMachine(screen,path_to_pics, camera, netctl, logger, objects, object_areas)
 sm.activate("init")
 
 # init overlay info bar
@@ -67,13 +73,16 @@ if set_debug:
 
 # main loop
 run = True
+shutdown = False
 
 while run:
+    object_areas = []
     for event in pygame.event.get():
         m_pos_x = pygame.mouse.get_pos()[0]
         m_pos_y = pygame.mouse.get_pos()[1]
-        if set_debug:               # in debug log every new event
-            print("EVENTS:" + str(event))
+        if set_debug: 
+            pass              # in debug log every new event
+            #logger.debug("EVENTS:" + str(event))
  
         if event.type == pygame.KEYDOWN:
             # debug mode on/off
@@ -197,20 +206,27 @@ while run:
         hud.update()
         
     # refresh display
-    pygame.display.update()
+    if len(object_areas) > 0:
+        pygame.display.update(object_areas)
+        
+    else:
+        pygame.display.update()
+    print (f"obj_areas: {object_areas}")
             
 # exit
 if shutdown:
     sm.activate("shutdown")
+    time.sleep(5)
 else:
     sm.activate("quit")
+    
 netctl.quit()
 #GPIO.cleanup() # Clean up
 logger.info("mybooth quit --------------------------------------------------")
 
 if shutdown:
     #subprocess.call(["sudo poweroff"])
-    os.system("shutdown /s /t 1");
+    os.system("sudo shutdown -P now");
     print("Fahre die Fotobox runter. Bitte mit dem ausschlaten warten bis der Bildschirm sich abschaltet!") 
 else:
     sys.exit()

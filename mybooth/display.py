@@ -75,10 +75,12 @@ class draw_hud(object):
 
              
 class show(object):
-    def __init__(self, net, cam):
+    def __init__(self, net, cam, object_areas, logger):
         self.picture = None     # actual picture to show on screen 
         self.net = net
         self.cam = cam
+        self.object_areas = object_areas
+        self.logger= logger
         self.countdown_start_time = 0
         self.w = pygame.display.Info().current_w
         self.h = pygame.display.Info().current_h
@@ -133,6 +135,7 @@ class show(object):
             screen.fill((0,0,0))
             screen.blit(self.pic_capture_background, (0, 0))
             screen.blit(self.cam.preview(), ((w-self.cam.preview().get_width())/2, 100))  # Load preview image
+            self.object_areas.append(self.cam.preview().get_rect()) 
             
             
         elif screentype == "processing":
@@ -146,11 +149,11 @@ class show(object):
         elif screentype == "show":
             # load picture
             if self.picture == None:
-                print("SHOW: load pic " + str(picture))
+                self.logger.info("SHOW: load pic " + str(picture))
                 self.picture = pygame.image.load(picture)
                 self.pic_size = self.picture.get_rect().size
                 self.pic_format = self.pic_size[0]/self.pic_size[1]
-                print(f"pic size: {self.pic_size}")
+                self.logger.debug(f"pic size: {self.pic_size}")
                 self.picture = pygame.transform.scale(self.picture, (int(h/100*70*self.pic_format),int(h/100*70)))
                 self.pic_size = self.picture.get_rect().size
             font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 100)
@@ -179,7 +182,7 @@ class show(object):
       
                         
         elif screentype == "qr_download":
-            print("SHOW: qr download")
+            self.logger.info("SHOW: qr download")
             font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf",90)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             # qr code
@@ -216,11 +219,11 @@ class show(object):
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             text_main = font2.render("Fahre Fotobox herunter, bitte warten und erst",1,(255,255,255))
-            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
+            screen.blit(text_main, ((w-text_main.get_width())//2, ((h-text_main.get_height())/2)-100))
             text_main = font2.render("ausschalten wenn Monitor im Standby!",1,(255,255,255))
-            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
+            screen.blit(text_main, ((w-text_main.get_width())//2, ((h-text_main.get_height())/2)+100))
             pygame.display.update() #needed, cause the main loop is quit            
             
         else:
-            print("undefinded screen")
+            self.logger.warning("SHOW: an undefinded screen has been called!")
                   
