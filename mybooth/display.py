@@ -135,6 +135,7 @@ class show(object):
         elif screentype == "countdown":
             screen.fill((0,0,0))
             screen.blit(self.pic_capture_background, (0, 0))
+            pygame.draw.rect(screen, (255,255,255) ,(300,10,840,560))
             
         elif screentype == "processing":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 200)

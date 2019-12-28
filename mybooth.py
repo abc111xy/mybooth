@@ -195,8 +195,7 @@ while run:
 
     # display objects in list 
     for o in objects:
-        status = o.update(time_passed)
-        screen.blit(o.image, o.rect)
+        status = o.update(time_passed, screen)
         if status == False:
             # if animation has finished delete object from animation list
             objects.remove(o)

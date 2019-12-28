@@ -150,7 +150,7 @@ class cam_ctl(object):
             image = Image.open(io.BytesIO(cam_file.get_data_and_size()))
             img_w, img_h = image.size
             img_format = img_w / img_h
-            image = image.resize((int(img_w / 2), int(img_h / 2)))
+            image = image.resize((int(img_w / 1.3), int(img_h / 1.3)))
             image = image.transpose(Image.FLIP_LEFT_RIGHT)
         else:
             image = Image.new('RGB', (rect.width, rect.height), color=(0, 0, 0))
@@ -165,18 +165,16 @@ class cam_ctl(object):
         else:
             return False
             
-    def update(self, time_passed):
+    def update(self, time_passed, screen):
         """Update preview.
         """
         self.image = self._get_preview_image()
-        self.rect = pygame.Rect((500,20),(self.image.get_width(), self.image.get_height())) 
-
-        #self.object_areas.append(self.rect) 
-        
-        if self._preview_compatible:
-            return True
-        else:
-            return False
+        img_width = self.image.get_size()[0]
+        img_height = self.image.get_size()[1]
+        screen_width = screen.get_size()[0]
+        screen_height = screen.get_size()[1]
+        self.rect = pygame.Rect(((screen_width-img_width)/2,20),(img_width, img_height)) 
+        screen.blit(self.image, self.rect)
             
    
     def set_config_value(self, section, option, value):
