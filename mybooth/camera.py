@@ -31,6 +31,8 @@ class cam_ctl(object):
     def __init__(self, logger):
         self.logger = logger
         self._preview_compatible = None
+        self.image = None               # used for preview updates
+        self.rect = None                # used for preview updates
         
         callback_obj = gp.check_result(gp.use_python_logging())
          
@@ -149,17 +151,32 @@ class cam_ctl(object):
             img_w, img_h = image.size
             img_format = img_w / img_h
             image = image.resize((int(img_w / 2), int(img_h / 2)))
+            image = image.transpose(Image.FLIP_LEFT_RIGHT)
         else:
             image = Image.new('RGB', (rect.width, rect.height), color=(0, 0, 0))
         return pygame.image.fromstring(image.tobytes(), image.size, image.mode)
         
-
     def preview(self):
         """Start preview.
         """
         if self._preview_compatible:
             self.set_config_value('actions', 'viewfinder', 1)
-            return self._get_preview_image()
+            return True
+        else:
+            return False
+            
+    def update(self, time_passed):
+        """Update preview.
+        """
+        self.image = self._get_preview_image()
+        self.rect = pygame.Rect((500,20),(self.image.get_width(), self.image.get_height())) 
+
+        #self.object_areas.append(self.rect) 
+        
+        if self._preview_compatible:
+            return True
+        else:
+            return False
             
    
     def set_config_value(self, section, option, value):

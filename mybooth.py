@@ -22,7 +22,6 @@ from mybooth.display import show, draw_hud
 from mybooth.actions import SpriteAnimation, Countdown
 from mybooth.utils import net_ctl, log_setup
     
-time.sleep(5)
 # init values
 objects = []
 object_areas = []
@@ -129,7 +128,8 @@ while run:
             # if the right button is pressed
             elif event.button == 3:
                 # hier countdown in animation list hinzufügen
-                objects.append(Countdown(3, 500, w/2-20, 100, 1, screen))
+                o = Countdown(3, 500, w/2-20, 100, 1, screen)
+                objects.append(o.update())
 
             # if the wheel is turned forward
             elif event.button == 4:
@@ -211,7 +211,7 @@ while run:
         
     else:
         pygame.display.update()
-    print (f"obj_areas: {object_areas}")
+    #print (f"obj_areas: {object_areas}")
             
 # exit
 if shutdown:

@@ -19,7 +19,10 @@ def draw_text(text, fontfile, size, color, position_x, position_y, on_surface):
     '''Draw text on surface
     '''
     w = pygame.display.Info().current_w
-    font_art = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", size)
+    if fontfile == "":
+        font_art = pygame.font.SysFont("", size)
+    else:
+        font_art = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/" + fontfile, size)
     text = font_art.render(text,1,color)
     if isinstance(position_x, str):
         if position_x == "center":
@@ -57,6 +60,7 @@ class draw_hud(object):
         self.s.blit(fps, (100, 10))    
         what_state = font.render("STATE: " + str(self.State_Machine.active_state), True, pygame.Color('black'))
         self.s.blit(what_state, (250, 10)) 
+        draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 40, (0,0,0), 600, 10, self.s)
         if self.net.check_connection():
             net_state = self.pic_wlan_connected
         else:
@@ -108,7 +112,6 @@ class show(object):
             text_main = font2.render("und  Fotobox  +  Beleuchtung  einrichten",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h+text_main.get_height())//2))
             
-            
         elif screentype == "main":
             self.picture = None
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 200, bold=True)
@@ -118,25 +121,20 @@ class show(object):
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             if len(args) > 0: 
                 if args[0] == "onlyqr":
-                    draw_text("Sie  benötigen  eine  QR-Code  Scanner  App  auf  ihrem  Handy  um  die  Bilder  herunter  zu  laden!","", 50, (255,165,9), "center", 100, screen)
+                    draw_text("Sie  benötigen  eine  QR-Code  Scanner  App  auf  ihrem  Handy  um  die  Bilder  herunter  zu  laden!","Amatic-Bold.ttf", 50, (255,165,9), "center", 100, screen)
                 
-
         elif screentype == "take_photo":
             screen.fill((0,0,0))
             screen.blit(self.pic_capture_background, (0, 0))
-            draw_text("Lächeln", "", 500, (255,255,255), "center", 90, screen)
+            draw_text("Lächeln", "Amatic-Bold.ttf", 500, (255,255,255), "center", 90, screen)
             # arrow next pic
             screen.blit(self.pic_arrow_up, (w/2-100,0))
             time.sleep(.5)
             pygame.display.update() #needed, cause the main loop is interrupted
             
-                        
         elif screentype == "countdown":
             screen.fill((0,0,0))
             screen.blit(self.pic_capture_background, (0, 0))
-            screen.blit(self.cam.preview(), ((w-self.cam.preview().get_width())/2, 100))  # Load preview image
-            self.object_areas.append(self.cam.preview().get_rect()) 
-            
             
         elif screentype == "processing":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 200)
@@ -171,7 +169,6 @@ class show(object):
             text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((20, int(h-260))))
 
-
         elif screentype == "upload":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
             screen.fill((0,0,0))
@@ -179,8 +176,7 @@ class show(object):
             txt_working = font.render("Bereite  QR-Code  für  download  vor",1,(255,255,255))
             screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*60)+txt_working.get_height())))
             pygame.display.update() #needed, cause the main loop is interrupted
-      
-                        
+                         
         elif screentype == "qr_download":
             self.logger.info("SHOW: qr download")
             font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf",90)
@@ -196,9 +192,9 @@ class show(object):
             screen.blit(text_main, ((20, int(h-260))))
             text_main = font2.render("Den QR Code jetzt mit einer Handy App einscannen",1,(255,255,255))
             screen.blit(text_main, ((w/2)-(text_main.get_width()/2), 10))
-            draw_text("Falls  Sie  keinen  QR-Code  Scanner  haben,  laden  Sie  einen  aus  dem  App  Store  ihres  Handys  herunter","",50,(255,255,255),"center", h/100*47,screen)
-            draw_text("Der  QR-Code  muss  jetzt  eingescannt  werden  und  ist  später  nicht  mehr  verfügbar!","",50,(255,255,255),"center", h/100*52,screen)
-            draw_text("Die  Bilder  sind  nur  einige  Tage  als  download  verfügbar  und  werden  dann  automatisch  gelöscht.","",50,(255,255,255),"center", h/100*57,screen)
+            draw_text("Falls  Sie  keinen  QR-Code  Scanner  haben,  laden  Sie  einen  aus  dem  App  Store  ihres  Handys  herunter","Amatic-Bold.ttf",50,(255,255,255),"center", h/100*47,screen)
+            draw_text("Der  QR-Code  muss  jetzt  eingescannt  werden  und  ist  später  nicht  mehr  verfügbar!","Amatic-Bold.ttf",50,(255,255,255),"center", h/100*52,screen)
+            draw_text("Die  Bilder  sind  nur  einige  Tage  als  download  verfügbar  und  werden  dann  automatisch  gelöscht.","Amatic-Bold.ttf",50,(255,255,255),"center", h/100*57,screen)
 
         elif screentype == "error":
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
@@ -206,14 +202,12 @@ class show(object):
             text_main = font2.render("OOPS, etwas lief schief",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
 
-
         elif screentype == "quit":
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             text_main = font2.render("Beende Programm, bitte warten...",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             pygame.display.update() #needed, cause the main loop is quit
-
 
         elif screentype == "shutdown":
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)

@@ -48,6 +48,8 @@ class StateMachine(object):
         elif state == "take_photo":
             self.active_state = "take_photo"
             self.show.screen(self.screen, "take_photo")
+            if self.camera._preview_compatible:
+                self.objects.remove(self.camera)   # remove preview camera update from object list
             self.last_pic = self.camera.take_picture()
             if self.last_pic == "":
                 self.activate("error")
@@ -67,13 +69,15 @@ class StateMachine(object):
                 self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic, self.logger)
                 self.activate("show_pic")
             
-        elif state == "countdown":
+        elif state == "countdown": # and not self.active_state == "countdown":
             # from now on block user inputs from buttons
             pygame.event.set_blocked(pygame.USEREVENT)
             self.active_state = "countdown"
+            if self.camera.preview():                               # open camera shutter for preview
+                self.objects.append(self.camera)   # add preview camera update to object list
             self.show.screen(self.screen, "countdown")
             self.c_object = Countdown(6, 500, 710, 350, 1, self.screen)
-            self.objects.append(self.c_object) # add countdown animation to animation object list
+            self.objects.append(self.c_object)         # add countdown animation to animation object list
 
         elif state == "upload":  
             self.active_state = "upload"
