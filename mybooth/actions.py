@@ -86,7 +86,7 @@ class Countdown(object):
         for x in range(countdown_time,0,-1):
             self.frames.append(str(x))
         self.frames.append(" ")
-        self.image = draw_text(self.frames[self.act_frame], "Amatic-Bold.ttf", 400, (255,255,255), pos_w, pos_h, self.screen)
+        self.image = self.image = draw_text(self.frames[self.act_frame], "Amatic-Bold.ttf", 220, (0,0,0), "center", 600, self.screen)
         self.rect = self.image.get_rect()
         self.rect.topleft = (pos_w, pos_h)
         self.fps = fps
@@ -101,27 +101,26 @@ class Countdown(object):
         self.time += time_passed            
         if self.time >= self.change_time:
             self.act_frame = (self.act_frame + 1) % len(self.frames)
-            self.image = draw_text(self.frames[self.act_frame], "Amatic-Bold.ttf", 400, (255,255,255), self.pos_h, self.pos_w, self.screen)
             self.time = 0
+            
+            #Draw clock
             stop_angle = int(360 / ((len(self.frames)-1)/self.act_frame))
-            pygame.gfxdraw.filled_circle(screen, int(screen.get_width()/2), 650, 100, (100,100,100))
-            #pygame.gfxdraw.pie(screen, int(screen.get_width()/2), 650, 100, 0, stop_angle, (200,200,200))
-            # Calculate the angle in degrees
-            #angle = val*360/total
-
+            pygame.gfxdraw.filled_circle(screen, int(screen.get_width()/2), 720, 126, (100,100,100))
             # Start list of polygon points
-            p = [(int(screen.get_width()/2), 650)]
-
+            p = [(int(screen.get_width()/2), 720)]
             # Get points on arc
             for n in range(0,stop_angle):
-                x = int(screen.get_width()/2) + int(100*math.cos(n*math.pi/180))
-                y = 650+int(100*math.sin(n*math.pi/180))
+                x = int(screen.get_width()/2) + int(120*math.cos(n*math.pi/180))
+                y = 720+int(120*math.sin(n*math.pi/180))
                 p.append((x, y))
-            p.append((int(screen.get_width()/2), 650))
-
+            p.append((int(screen.get_width()/2), 720))
             # Draw pie segment
             if len(p) > 2:
                 pygame.draw.polygon(screen, (200, 200, 200), p)
+                
+            #draw text over clock
+            self.image = draw_text(self.frames[self.act_frame], "Amatic-Bold.ttf", 220, (0,0,0), "center", 580, self.screen)
+                
         # on end of frames set status false
         if self.act_frame + 1 == len(self.frames):
             screen.blit(self.image, self.rect)

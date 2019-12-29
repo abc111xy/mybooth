@@ -151,7 +151,7 @@ class StateMachine(object):
         elif self.active_state == "upload":
             self.show.screen(self.screen, "upload")
         elif self.active_state == "countdown":
-            self.show.screen(self.screen, "countdown")
+            #self.show.screen(self.screen, "countdown")
             if not self.c_object in self.objects:
                 self.activate("take_photo")
         elif self.active_state == "qr_download":
