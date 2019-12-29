@@ -31,7 +31,7 @@ logger = log_setup()
 logger.info('Starting mybooth ----------------------------------------------')
 
 # start network check
-netctl = net_ctl()
+netctl = net_ctl(logger)
 
 # init pygame
 pygame.init()
@@ -64,7 +64,7 @@ sm=StateMachine(screen,path_to_pics, camera, netctl, logger, objects, object_are
 sm.activate("init")
 
 # init overlay info bar
-hud = draw_hud(screen,fpsClock, sm, netctl) 
+hud = draw_hud(screen,fpsClock, sm, netctl, object_areas) 
 
 if set_debug:      
     logger.debug(f"Display info: {pygame.display.Info()}")
@@ -167,7 +167,7 @@ while run:
 
             # if the wheel stops turning back
             elif event.button == 5:
-                pass
+                print (f"obj_areas: {object_areas}")
 
         # Keyboard quit
         if (event.type == pygame.QUIT) or (event.type == KEYDOWN and event.key == K_ESCAPE): # or (event.type==USEREVENT and event.button==18):
@@ -206,11 +206,12 @@ while run:
         
     # refresh display
     if len(object_areas) > 0:
+        print("ja")
         pygame.display.update(object_areas)
         
     else:
         pygame.display.update()
-    #print (f"obj_areas: {object_areas}")
+    
             
 # exit
 if shutdown:
