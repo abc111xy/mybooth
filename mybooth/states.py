@@ -84,20 +84,16 @@ class StateMachine(object):
             self.show.screen(self.screen, "upload")
             # create hashed name
             hashed_filename = gen_hash_filename(self.last_pic)
-            if set_debug:
-                logger.debug("UPLOAD: generating hash")
+            self.logger.debug("UPLOAD: generating hash")
             # add exif to picture
-            write_exif(self.last_pic, self.pic_nr, hashed_filename)
-            if set_debug:
-                self.logger.debug("UPLOAD: adding exif")
+            write_exif(self.last_pic, self.pic_nr, hashed_filename, self.logger)
+            self.logger.debug("UPLOAD: adding exif")
             # generate upload file with hashed name
             shutil.copyfile(self.last_pic, os.getcwd() + "/" + hashed_filename)
-            if set_debug:
-                self.logger.debug("UPLOAD: copy filename to hashed upload name")
+            self.logger.debug("UPLOAD: copy filename to hashed upload name")
             # generate download qr code
             generate_qr_code("www.prinsenhof.de/~fotobox/"+hashed_filename,"./link.png")
-            if set_debug:
-                self.logger.debug("UPLOAD: generating qr-code")
+            self.logger.debug("UPLOAD: generating qr-code")
             # upload picture
             if ftp_upload(os.getcwd() + "/" + hashed_filename,"","ftp.prinsenhof.de","fotobox","7jG3P\j5-!J3"):
                 # remove upload file    
@@ -151,7 +147,7 @@ class StateMachine(object):
         elif self.active_state == "upload":
             self.show.screen(self.screen, "upload")
         elif self.active_state == "countdown":
-            #self.show.screen(self.screen, "countdown")
+            #wait until countdown has finished
             if not self.c_object in self.objects:
                 self.activate("take_photo")
         elif self.active_state == "qr_download":
