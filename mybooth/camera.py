@@ -81,7 +81,25 @@ class cam_ctl(object):
             self._preview_compatible = False
             print ("CAMERA: not preview compatible")
 
+    def cam_connected_check(self):
+        print('Please connect and switch on your camera')
+        while True:
+            error = gp.gp_camera_init(camera, context)
+            if error >= gp.GP_OK:
+                # operation completed successfully so exit loop
+                break
+            if error != gp.GP_ERROR_MODEL_NOT_FOUND:
+                # some other error we can't handle here
+                raise gp.GPhoto2Error(error)
+            # no camera, try again in 2 seconds
+            time.sleep(2)
 
+    def storage(self):
+        storage_info = self.slr_camera.get_storageinfo()
+        si = storage_info[0]
+        #print('Camera has %.1f%% free space' % (100.0 * float(si.freekbytes) / float(si.capacitykbytes)))
+        return si.freekbytes/1024, si.capacitykbytes/1024
+        
     def take_picture(self):
         '''
         take photo and return path where picture is stored
@@ -126,6 +144,8 @@ class cam_ctl(object):
             camera_file = self.slr_camera.file_get(
                 file_path.folder, file_path.name, gp.GP_FILE_TYPE_NORMAL)
             camera_file.save(target)
+            # after download delete image on camera
+            
         except Exception as e:
             self.logger.error(f"CAM: Copy error: {e}")
             target = ""
