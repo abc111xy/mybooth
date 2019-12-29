@@ -46,7 +46,7 @@ def draw_text(text, fontfile, size, color, position_x, position_y, on_surface):
 
 
 class draw_hud(object):
-    def __init__(self,screen, fpsClock, State_Machine, net, object_areas):
+    def __init__(self,screen, fpsClock, State_Machine, net, camera, object_areas):
         self.screen = screen
         self.s = None
         self.fpsClock = fpsClock
@@ -54,6 +54,7 @@ class draw_hud(object):
         self.s = pygame.Surface((self.w,50)).convert_alpha()
         self.State_Machine = State_Machine
         self.net = net
+        self.camera = camera
         self.object_areas = object_areas
         self.pic_camera = load_image("camera.png", 40, 40)
         self.pic_camera_search = load_image("camera_search.png", 40, 40)
@@ -66,10 +67,11 @@ class draw_hud(object):
         self.s.fill((254,245,223)) #,125))
         font = pygame.font.Font(None, 40)
         fps = font.render(str(int(self.fpsClock.get_fps())) + " fps", True, pygame.Color('black'))
-        self.s.blit(fps, (100, 10))    
+        self.s.blit(fps, (80, 10))    
         what_state = font.render("STATE: " + str(self.State_Machine.active_state), True, pygame.Color('black'))
-        self.s.blit(what_state, (250, 10)) 
-        draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 40, (0,0,0), 600, 10, self.s)
+        self.s.blit(what_state, (190, 10)) 
+        draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 40, (0,0,0), 480, 10, self.s)
+        draw_text(f"Cam Mem Free/Capacity: {int(self.camera.storage()[0])}/{int(self.camera.storage()[1])}Mb","", 40, (0,0,0), 750, 10, self.s)
         if self.net.check_connection():
             self.object_areas.append(blit_image("wlan_connected.png", self.s, self.w-55, 5, 40, 40)) 
         else:
@@ -135,22 +137,22 @@ class show(object):
             screen.fill((0,0,0))
             screen.blit(self.pic_capture_background, (0, 0))
             draw_text("Lächeln", "Amatic-Bold.ttf", 500, (255,255,255), "center", 90, screen)
-            # arrow next pic
+            # arrow look up to camera
             screen.blit(self.pic_arrow_up, (w/2-100,0))
-            time.sleep(.5)
             pygame.display.update() #needed, cause the main loop is interrupted
-            
+            time.sleep(.5)
+                        
         elif screentype == "countdown":
             screen.fill((0,0,0))
-            screen.blit(self.pic_capture_background, ((w-self.pic_capture_background.get_width())/2, 300))
+            screen.blit(self.pic_capture_background, (0,0))
             pygame.draw.rect(screen, (255,255,255) ,(300,10,840,560))
             
         elif screentype == "processing":
-            font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 200)
+            font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
             screen.fill((0,0,0))
-            screen.blit(self.pic_process, (0, 0))
-            txt_working = font.render("Bearbeite  Bild",1,(255,255,255))
-            screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*45)+txt_working.get_height())))
+            screen.blit(self.pic_process, ((w-self.pic_process.get_width())/2, 200))
+            txt_working = font.render("Bearbeite  Foto",1,(255,255,255))
+            screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*40)+txt_working.get_height())))
             pygame.display.update() #needed, cause the main loop is interrupted
             
         elif screentype == "show":
@@ -181,9 +183,9 @@ class show(object):
         elif screentype == "upload":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
             screen.fill((0,0,0))
-            screen.blit(self.pic_process, (0, 0))
+            screen.blit(self.pic_process, ((w-self.pic_process.get_width())/2, 200))
             txt_working = font.render("Bereite  QR-Code  für  download  vor",1,(255,255,255))
-            screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*60)+txt_working.get_height())))
+            screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*40)+txt_working.get_height())))
             pygame.display.update() #needed, cause the main loop is interrupted
                          
         elif screentype == "qr_download":
@@ -208,22 +210,22 @@ class show(object):
         elif screentype == "error":
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            text_main = font2.render("OOPS, etwas lief schief",1,(255,255,255))
+            text_main = font2.render("OOPS,  etwas  lief  schief",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
 
         elif screentype == "quit":
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            text_main = font2.render("Beende Programm, bitte warten...",1,(255,255,255))
+            text_main = font2.render("Beende  Programm,  bitte  warten...",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             pygame.display.update() #needed, cause the main loop is quit
 
         elif screentype == "shutdown":
             font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            text_main = font2.render("Fahre Fotobox herunter, bitte warten und erst",1,(255,255,255))
+            text_main = font2.render("Fahre  Fotobox  herunter,  bitte  warten  und  erst",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, ((h-text_main.get_height())/2)-100))
-            text_main = font2.render("ausschalten wenn Monitor im Standby!",1,(255,255,255))
+            text_main = font2.render("ausschalten  wenn  Monitor  im  Standby!",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, ((h-text_main.get_height())/2)+100))
             pygame.display.update() #needed, cause the main loop is quit            
             
