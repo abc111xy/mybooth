@@ -69,7 +69,7 @@ class StateMachine(object):
                 self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic, self.logger)
                 self.activate("show_pic")
             
-        elif state == "countdown": # and not self.active_state == "countdown":
+        elif state == "countdown":
             # from now on block user inputs from buttons
             pygame.event.set_blocked(pygame.USEREVENT)
             self.active_state = "countdown"
@@ -147,6 +147,7 @@ class StateMachine(object):
         elif self.active_state == "upload":
             self.show.screen(self.screen, "upload")
         elif self.active_state == "countdown":
+            #self.show.screen(self.screen, "countdown")
             #wait until countdown has finished
             if not self.c_object in self.objects:
                 self.activate("take_photo")
