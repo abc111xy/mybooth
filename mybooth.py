@@ -64,7 +64,7 @@ sm=StateMachine(screen,path_to_pics, camera, netctl, logger, objects, object_are
 sm.activate("init")
 
 # init overlay info bar
-hud = draw_hud(screen,fpsClock, sm, netctl, object_areas) 
+hud = draw_hud(screen,fpsClock, sm, netctl, camera, object_areas) 
 
 if set_debug:      
     logger.debug(f"Display info: {pygame.display.Info()}")
