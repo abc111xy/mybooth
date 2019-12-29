@@ -13,6 +13,16 @@ def load_image(filename, w=0, h=0):
     if w > 0 and h > 0:     #scale image if value set
         image = pygame.transform.scale(image, (w,h))
     return image
+ 
+
+def blit_image(filename, surface, pos_x, pos_y, w=0, h=0): 
+    '''Load images with scaling and converting alpha
+    '''       
+    image = pygame.image.load(os.getcwd() + "/images/" + filename).convert_alpha()
+    if w > 0 and h > 0:     #scale image if value set
+        image = pygame.transform.scale(image, (w,h))
+    surface.blit(image, (pos_x,pos_y))
+    return pygame.Rect(pos_x, pos_y,image.get_width(),image.get_height())
     
     
 def draw_text(text, fontfile, size, color, position_x, position_y, on_surface):
@@ -36,7 +46,7 @@ def draw_text(text, fontfile, size, color, position_x, position_y, on_surface):
 
 
 class draw_hud(object):
-    def __init__(self,screen, fpsClock, State_Machine, net):
+    def __init__(self,screen, fpsClock, State_Machine, net, object_areas):
         self.screen = screen
         self.s = None
         self.fpsClock = fpsClock
@@ -44,10 +54,9 @@ class draw_hud(object):
         self.s = pygame.Surface((self.w,50)).convert_alpha()
         self.State_Machine = State_Machine
         self.net = net
+        self.object_areas = object_areas
         self.pic_camera = load_image("camera.png", 40, 40)
         self.pic_camera_search = load_image("camera_search.png", 40, 40)
-        self.pic_wlan_connected = load_image("wlan_connected.png", 40, 40)
-        self.pic_wlan_disconnected = load_image("wlan_disconnected.png", 40, 40)
         self.pic_usb_connected = load_image("usb_connected.png", 40, 40)
         self.pic_usb_disconnected = load_image("usb_disconnected.png", 40, 40)
         self.pic_shutdown = load_image("shutdown.png", 40, 40)
@@ -62,10 +71,9 @@ class draw_hud(object):
         self.s.blit(what_state, (250, 10)) 
         draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 40, (0,0,0), 600, 10, self.s)
         if self.net.check_connection():
-            net_state = self.pic_wlan_connected
+            self.object_areas.append(blit_image("wlan_connected.png", self.s, self.w-55, 5, 40, 40)) 
         else:
-            net_state = self.pic_wlan_disconnected
-        self.s.blit(net_state, (self.w-55, 5)) 
+            self.object_areas.append(blit_image("wlan_disconnected.png", self.s, self.w-55, 5, 40, 40))    
         camera_state = self.pic_camera 
         self.s.blit(camera_state, (self.w-110, 5))
         if path_to_usb_drive() == "":
@@ -92,7 +100,7 @@ class show(object):
         self.pic_arrow_down_left = load_image("arrow_down_left.png", 130, 130)
         self.pic_arrow_down = load_image("arrow_down.png", 130, 130)
         self.pic_arrow_up = load_image("arrow_up.png", 200, 200)
-        self.pic_process = load_image("processing.png")
+        self.pic_process = load_image("paint.png")
         self.pic_capture_background = load_image("capture.png")
         # picture values
         self.picture = None
@@ -134,7 +142,7 @@ class show(object):
             
         elif screentype == "countdown":
             screen.fill((0,0,0))
-            screen.blit(self.pic_capture_background, (0, 0))
+            screen.blit(self.pic_capture_background, ((w-self.pic_capture_background.get_width())/2, 300))
             pygame.draw.rect(screen, (255,255,255) ,(300,10,840,560))
             
         elif screentype == "processing":
