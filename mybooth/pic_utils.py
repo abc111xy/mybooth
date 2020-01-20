@@ -6,7 +6,7 @@ import time
 from mybooth.utils import path_to_usb_drive
 
       
-def process_pic(path_to_pics, pic_file, logger):
+def process_pic(path_to_pics, pic_file, logger, config):
     starttime = time.time()*1000
     #check file exists
     while os.path.exists(pic_file) == False:
@@ -15,7 +15,7 @@ def process_pic(path_to_pics, pic_file, logger):
             return ""  #break and return no filename
 
     # company logo
-    logo = Image.open(os.getcwd()+"/images/logo.jpg", 'r')
+    logo = Image.open(os.getcwd()+"/images/"+config['image_logo'], 'r')
     logo_w, logo_h = logo.size
     logo = logo.convert("RGBA")
     datas = logo.getdata()
@@ -40,9 +40,8 @@ def process_pic(path_to_pics, pic_file, logger):
     background.paste(logo, offset)
     # add text
     draw = ImageDraw.Draw(background) 
-    font = ImageFont.truetype(r'./fonts/DancingScript-Bold.ttf', 170) 
-    text = 'Sylvester 2020 im'
-    draw.text((400, bg_h-90-(font.getsize(text)[1])), text, font = font, fill=(179,161,85,255)) 
+    font = ImageFont.truetype(r'./fonts/'+config['image_text_font'], 170) 
+    draw.text((config['image_text_x'], config['image_text_y'], config['image_text'], font = font, fill=(config['image_text_color'])) 
     pic_time = datetime.datetime.now()    
     # save to internal memory if no usb drive exists
     if path_to_usb_drive() == "":

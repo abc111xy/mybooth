@@ -13,7 +13,7 @@ from mybooth.utils import log_setup
 
 
 class StateMachine(object):
-    def __init__(self, screen, path_to_pics, camera, net, logger, objects, object_areas):
+    def __init__(self, screen, path_to_pics, camera, net, logger, objects, object_areas, config):
         '''Constructor of StateMachine
           Keyword arguments:
           screen - The
@@ -28,6 +28,7 @@ class StateMachine(object):
         self.logger = logger
         self.objects = objects
         self.c_object = None
+        self.config = config
         
 
     def activate(self, state):
@@ -66,7 +67,7 @@ class StateMachine(object):
                 self.activate("error")
                 return self.active_state
             else:
-                self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic, self.logger)
+                self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic, self.logger, self.config)
                 self.activate("show_pic")
             
         elif state == "countdown":
@@ -76,7 +77,7 @@ class StateMachine(object):
             if self.camera.preview():                               # open camera shutter for preview
                 self.objects.append(self.camera)   # add preview camera update to object list
             self.show.screen(self.screen, "countdown")
-            self.c_object = Countdown(6, 500, 710, 350, 1, self.screen)
+            self.c_object = Countdown(self.config['wait_seconds_before_capture'], 500, 710, 350, 1, self.screen)
             self.objects.append(self.c_object)         # add countdown animation to animation object list
 
         elif state == "upload":  
@@ -95,7 +96,7 @@ class StateMachine(object):
             generate_qr_code("www.prinsenhof.de/~fotobox/"+hashed_filename,"./link.png")
             self.logger.debug("UPLOAD: generating qr-code")
             # upload picture
-            if ftp_upload(os.getcwd() + "/" + hashed_filename,"","ftp.prinsenhof.de","fotobox","7jG3P\j5-!J3"):
+            if ftp_upload(os.getcwd() + "/" + hashed_filename,"",self.config['ftp_server'],self.config['ftp_user'],self.config['ftp_pwd']):
                 # remove upload file    
                 os.remove(os.getcwd() + "/" + hashed_filename)
                 self.activate("qr_download")

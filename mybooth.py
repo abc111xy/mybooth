@@ -20,26 +20,32 @@ from mybooth.states import StateMachine
 from mybooth.camera import cam_ctl
 from mybooth.display import show, draw_hud
 from mybooth.actions import SpriteAnimation, Countdown
-from mybooth.utils import net_ctl, log_setup
+from mybooth.utils import net_ctl, log_setup, read_config
     
 # init values
 objects = []
 object_areas = []
+
+# read configuration file
+config = read_config('config.json')
+if config == "":
+    print("ERROR: Configuration file couldn't be found!")
+    sys.exit(-1)
 
 # set logging
 logger = log_setup()
 logger.info('Starting mybooth ----------------------------------------------')
 
 # start network check
-netctl = net_ctl(logger)
+netctl = net_ctl(logger, config['net_check_url'], config['net_check_timeout'])
 
 # init pygame
 pygame.init()
 pygame.font.init()
 
 #loadconfig()
-set_debug = False
-path_to_pics = str(Path.home()) + "/Pictures/fotobox/"
+set_debug = config['debug_mode']
+path_to_pics = str(Path.home()) + config['path_to_pics']
 
 #init GPIO handling
 init_gpio()
@@ -56,11 +62,19 @@ logger.info('SCREEN: setting up screen')
 w = pygame.display.Info().current_w
 h = pygame.display.Info().current_h
 size = w, h
-screen = pygame.display.set_mode((size))# ,pygame.FULLSCREEN)
+if config['start_fullscreen']:
+    screen = pygame.display.set_mode((size) ,pygame.FULLSCREEN)
+else:
+    screen = pygame.display.set_mode((size))
+
+if not pygame.display.get_init():
+    logger.error("DISPLAY: screen init failed!")
+    sys.exit()
+    
 pygame.display.set_caption('mybooth - a simple python photobooth app')
 
 # start state machine and show first screen
-sm=StateMachine(screen,path_to_pics, camera, netctl, logger, objects, object_areas)
+sm=StateMachine(screen,path_to_pics, camera, netctl, logger, objects, object_areas, config)
 sm.activate("init")
 
 # init overlay info bar
@@ -105,21 +119,12 @@ while run:
                     pygame.mouse.set_visible(False)
                 else:
                     pygame.mouse.set_visible(True)
-                
-            if event.key == pygame.K_SPACE:
-                pos = pygame.mouse.get_pos()
-                # hier bomb in animation list hinzufügen
-                o = smoke((pos[0]-50, pos[1]-50), "particle.png" , 100, 10, 9)
-                objects.append(o)
 
         # if any mouse button is pressed
         if event.type == pygame.MOUSEBUTTONDOWN:
             # if the left button is pressed
             if event.button == 1:
-                pos = pygame.mouse.get_pos()
-                # hier bomb in animation list hinzufügen
-                o = SpriteAnimation("expl.png", 100, 100, (pos[0]-50, pos[1]-50), 50)
-                objects.append(o)
+                pass
 
             # if the middle button is pressed
             elif event.button == 2:
@@ -127,23 +132,15 @@ while run:
 
             # if the right button is pressed
             elif event.button == 3:
-                # hier countdown in animation list hinzufügen
-                o = Countdown(3, 500, w/2-20, 100, 1, screen)
-                objects.append(o.update())
-
+                pass
+                
             # if the wheel is turned forward
             elif event.button == 4:
-                pos = pygame.mouse.get_pos()
-                # hier bomb in animation list hinzufügen
-                o = SpriteAnimation("expl.png", 100, 100, (pos[0]-50, pos[1]-50), 50, True)
-                objects.append(o)
-
+                pass
+                
             # if the wheel is turned back
             elif event.button == 5:
-                pos = pygame.mouse.get_pos()
-                # hier bomb in animation list hinzufügen
-                o = SpriteAnimation("hourglass.png", 72, 115, (pos[0]-50, pos[1]-50), 4, True)
-                objects.append(o)
+                pass
 
         # if any mouse button is released
         if event.type == pygame.MOUSEBUTTONUP:

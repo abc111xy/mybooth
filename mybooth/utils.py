@@ -1,9 +1,19 @@
 import logging
 import time
 import os
+import json
 from threading import Thread
 from urllib.request import Request, urlopen
 import urllib.error
+
+
+def read_config(path_to_config="config.json"):
+    try:
+        with open(path_to_config, 'r', encoding='utf-8') as f:
+            config = json.load(f)
+    except IOError:
+        config = ""
+    return config
 
 
 def path_to_usb_drive():
@@ -38,12 +48,12 @@ class net_ctl(object):
     '''
     Class for checking network states
     '''
-    def __init__(self, logger):
+    def __init__(self, logger, url, timeout):
         self.logger = logger
         self.old_status = False
         self.run = True
         self.connected = False
-        self.net_thread = Thread(target=self.thread_check_connection, args=("http://www.prinsenhof.de", 3, 10))
+        self.net_thread = Thread(target=self.thread_check_connection, args=(url, timeout, 10))
         self.logger.info("Starting external thread for network is connected check...")
         self.net_thread.start()
   
