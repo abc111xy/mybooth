@@ -26,23 +26,29 @@ def process_pic(path_to_pics, pic_file, logger, config):
         else:
             newData.append(item)
     logo.putdata(newData)
+    
     # picture
     img = Image.open(pic_file, 'r')
     img_w, img_h = img.size
+    
     # background
     background = Image.new('RGB', (img_w+100, img_h+300), (255, 255, 255))
     bg_w, bg_h = background.size
+    
     # offset of picture on background 
     offset = ((bg_w - img_w) // 2, 50)
     background.paste(img, offset)
+    
     # offset of logo on background 
     offset = (img_w-300-logo.size[0], (bg_h - logo_h)-20)
     background.paste(logo, offset)
+    
     # add text
     draw = ImageDraw.Draw(background) 
     font = ImageFont.truetype(r'./fonts/'+config['image_text_font'], 170) 
-    draw.text((config['image_text_x'], config['image_text_y'], config['image_text'], font = font, fill=(config['image_text_color'])) 
+    draw.text((config['image_text_x'], config['image_text_y']), config['image_text'], font = font, fill=(179,161,85,255)) 
     pic_time = datetime.datetime.now()    
+    
     # save to internal memory if no usb drive exists
     if path_to_usb_drive() == "":
         if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
