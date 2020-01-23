@@ -1,4 +1,4 @@
-#! /etc/python
+#! /etc/python3
 
 ''' ZUM STARTEN OBEN DEN PAPIERFLIEGER ANKLICKEN !!!!
 '''
@@ -149,6 +149,11 @@ while run:
                 if set_debug == True and (m_pos_x >= 10) and (m_pos_x <= 50) and (m_pos_y >= 5) and (m_pos_y <= 45):
                     run = False
                     shutdown = True
+                if set_debug == True and (m_pos_x >= 1220) and (m_pos_x <= 1260) and (m_pos_y >= 5) and (m_pos_y <= 45):
+                    if sm.active_state == "settings":
+                        sm.activate("main")
+                    else:
+                        sm.activate("settings")
 
             # if the middle button is released
             elif event.button == 2:

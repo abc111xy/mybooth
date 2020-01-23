@@ -24,7 +24,7 @@ class StateMachine(object):
         self.pic_nr = 0
         self.last_pic = ""
         self.camera = camera
-        self.show=show(net, camera, object_areas, logger)
+        self.show=show(net, camera, object_areas, logger, config)
         self.logger = logger
         self.objects = objects
         self.c_object = None
@@ -115,6 +115,10 @@ class StateMachine(object):
             self.show.screen(self.screen, "show", self.last_pic, self.pic_nr)
             # now allow user inputs from buttons
             pygame.event.set_allowed(pygame.USEREVENT)
+            
+        elif state == "settings":
+            self.active_state = "settings"
+            self.show.screen(self.screen, "settings")
             
         elif state == "error":
             self.active_state = "error"
