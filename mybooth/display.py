@@ -70,8 +70,9 @@ class draw_hud(object):
         self.s.blit(fps, (80, 10))    
         what_state = font.render("STATE: " + str(self.State_Machine.active_state), True, pygame.Color('black'))
         self.s.blit(what_state, (190, 10)) 
-        draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 40, (0,0,0), 480, 10, self.s)
-        draw_text(f"Cam Mem Free/Capacity: {int(self.camera.storage()[0])}/{int(self.camera.storage()[1])}Mb","", 40, (0,0,0), 750, 10, self.s)
+        draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 30, (0,0,0), 480, 10, self.s)
+        draw_text(f"Cam Mem Free/Capacity:","", 30, (0,0,0), 1000, 5, self.s)
+        draw_text(f"{int(self.camera.storage()[0])}/{int(self.camera.storage()[1])}Mb","", 30, (0,0,0), 1000, 30, self.s)
         if self.net.check_connection():
             self.object_areas.append(blit_image("wlan_connected.png", self.s, self.w-55, 5, 40, 40)) 
         else:
@@ -148,11 +149,10 @@ class show(object):
             pygame.draw.rect(screen, (255,255,255) ,(300,10,840,560))
             
         elif screentype == "processing":
-            font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
             screen.fill((0,0,0))
             screen.blit(self.pic_process, ((w-self.pic_process.get_width())/2, 200))
-            txt_working = font.render("Bearbeite  Foto",1,(255,255,255))
-            screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*40)+txt_working.get_height())))
+            draw_text(f"Bild Nr. {picture}", "Amatic-Bold.ttf", 60, (255,255,255), "center", (int((h/100)*90)), screen)
+            draw_text("Bearbeite Foto...", "Amatic-Bold.ttf", 150, (255,255,255), "center", (int((h/100)*55)), screen)
             pygame.display.update() #needed, cause the main loop is interrupted
             
         elif screentype == "show":
@@ -179,6 +179,7 @@ class show(object):
             # text
             text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((20, int(h-260))))
+            draw_text(f"Bild Nr. {pic_nr}", "Amatic-Bold.ttf", 60, (255,255,255), "right", (int((h/100)*90)), screen)
 
         elif screentype == "upload":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
