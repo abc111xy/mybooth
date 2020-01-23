@@ -6,7 +6,7 @@ import time
 from mybooth.utils import path_to_usb_drive
 
       
-def process_pic(path_to_pics, pic_file, logger, config):
+def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
     starttime = time.time()*1000
     #check file exists
     while os.path.exists(pic_file) == False:
@@ -40,12 +40,11 @@ def process_pic(path_to_pics, pic_file, logger, config):
     background.paste(img, offset)
     
     # offset of logo on background 
-    offset = (img_w-300-logo.size[0], (bg_h - logo_h)-20)
-    background.paste(logo, offset)
+    background.paste(logo, (config['image_logo_x'],config['image_logo_y']))
     
     # add text
     draw = ImageDraw.Draw(background) 
-    font = ImageFont.truetype(r'./fonts/'+config['image_text_font'], 170) 
+    font = ImageFont.truetype(r'./fonts/' + config['image_text_font'], config['image_text_font_size']) 
     draw.text((config['image_text_x'], config['image_text_y']), config['image_text'], font = font, fill=(179,161,85,255)) 
     pic_time = datetime.datetime.now()    
     
@@ -53,13 +52,19 @@ def process_pic(path_to_pics, pic_file, logger, config):
     if path_to_usb_drive() == "":
         if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
             os.makedirs(path_to_pics + pic_time.strftime("%d.%m.%y") + "/")
-        pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
+        if config["pic_save_filename_as_nr"]:
+            pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + str(pic_nr) + ".jpg"
+        else:
+            pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
         logger.info("PROCESS: Pic: " + pic_name_and_path)
         background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
     else:
         if not os.path.exists(path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/"):
             os.makedirs(path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/")
-        pic_name_and_path = path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
+        if config["pic_save_filename_as_nr"]:
+            pic_name_and_path = path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + str(pic_nr) + ".jpg"
+        else:
+            pic_name_and_path = path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
         logger.info("PROCESS: Pic: " + pic_name_and_path)
         background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
     

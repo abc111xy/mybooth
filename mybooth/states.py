@@ -67,7 +67,7 @@ class StateMachine(object):
                 self.activate("error")
                 return self.active_state
             else:
-                self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic, self.logger, self.config)
+                self.last_pic = process_pic(self.path_to_pics + "complete/", self.last_pic, self.logger, self.pic_nr, self.config)
                 self.activate("show_pic")
             
         elif state == "countdown":
