@@ -65,14 +65,11 @@ class draw_hud(object):
         
     def update(self):
         self.s.fill((254,245,223)) #,125))
-        font = pygame.font.Font(None, 40)
-        fps = font.render(str(int(self.fpsClock.get_fps())) + " fps", True, pygame.Color('black'))
-        self.s.blit(fps, (80, 10))    
-        what_state = font.render("STATE: " + str(self.State_Machine.active_state), True, pygame.Color('black'))
-        self.s.blit(what_state, (190, 10)) 
+        draw_text(str(int(self.fpsClock.get_fps())) + " fps","", 30, (0,0,0), 80, 5, self.s)  
+        draw_text("STATE: " + str(self.State_Machine.active_state),"", 30, (0,0,0), 80, 30, self.s)
         draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 30, (0,0,0), 480, 10, self.s)
         draw_text(f"Cam Mem Free/Capacity:","", 30, (0,0,0), 1000, 5, self.s)
-        draw_text(f"{int(self.camera.storage()[0])}/{int(self.camera.storage()[1])}Mb","", 30, (0,0,0), 1000, 30, self.s)
+        draw_text(f"{int(self.camera.storage()[0])}/{int(self.camera.storage()[1])}Mb","", 30, (0,0,0), 1100, 30, self.s)
         if self.net.check_connection():
             self.object_areas.append(blit_image("wlan_connected.png", self.s, self.w-55, 5, 40, 40)) 
         else:
