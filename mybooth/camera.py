@@ -48,6 +48,13 @@ class cam_ctl(object):
                 print("Press Ctrl+C to close!")
                 self.logger.error("CAM: Camera not found")              
                 quit()
+            elif str(e) == "[-53] Could not claim the USB device":
+                print("--------------------------------------------")
+                print("CAMERA seems to be in use by another programm!")
+                print("Close the other programm and restart mybooth")
+                print("Press Ctrl+C to close!")
+                self.logger.error("CAM: Could not claim the USB device")              
+                quit()
             else:
                 print(f"CAM: {e}")
                 self.logger.error(f"CAM: {e}")
@@ -82,17 +89,13 @@ class cam_ctl(object):
             print ("CAMERA: not preview compatible")
 
     def cam_connected_check(self):
-        print('Please connect and switch on your camera')
-        while True:
-            error = gp.gp_camera_init(camera, context)
+            error = gp.gp_camera_init(self.slr_camera)
             if error >= gp.GP_OK:
-                # operation completed successfully so exit loop
-                break
+                return True
             if error != gp.GP_ERROR_MODEL_NOT_FOUND:
                 # some other error we can't handle here
                 raise gp.GPhoto2Error(error)
-            # no camera, try again in 2 seconds
-            time.sleep(2)
+                return False
 
     def storage(self):
         storage_info = self.slr_camera.get_storageinfo()
