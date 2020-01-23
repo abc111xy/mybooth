@@ -154,14 +154,20 @@ class show(object):
         elif screentype == "processing":
             screen.fill((0,0,0))
             screen.blit(self.pic_process, ((w-self.pic_process.get_width())/2, 200))
-            draw_text(f"Bild Nr. {picture}", "Amatic-Bold.ttf", 60, (255,255,255), "center", (int((h/100)*90)), screen)
-            draw_text("Bearbeite Foto...", "Amatic-Bold.ttf", 150, (255,255,255), "center", (int((h/100)*55)), screen)
+            draw_text(f"Foto {picture}", "Amatic-Bold.ttf", 60, (30,30,30), "center", (int((h/100)*90)), screen)
+            draw_text("Bearbeite Foto", "Amatic-Bold.ttf", 150, (255,255,255), "center", (int((h/100)*55)), screen)
             pygame.display.update() #needed, cause the main loop is interrupted
  
         elif screentype == "settings":
             screen.fill((0,0,0))
-            screen.blit(self.pic_process, ((w-self.pic_process.get_width())/2, 200))
-            draw_text(f"Hier Einstellungen", "Amatic-Bold.ttf", 60, (255,255,255), "center", (int((h/100)*90)), screen)
+            screen.blit(self.pic_process, (50, 50))
+            draw_text("Einstellungen", "Amatic-Bold.ttf", 100, (255,255,255), "center", (int((h/100)*5)), screen)
+            y=0
+            print(self.config)
+            for key,setting in self.config.items():
+                y+=1
+                draw_text(str(key), "", 20, (255,255,255), 300, 200+(22*y), screen)
+                draw_text(str(setting), "", 20, (255,255,255), 600, 200+(22*y), screen)
                        
         elif screentype == "show":
             # load picture
@@ -189,7 +195,7 @@ class show(object):
             screen.blit(text_main, ((20, int(h-260))))
             #show picture index
             if len(args) > 0 and self.config["show_picture_index"]: 
-                draw_text(f"Foto {args[0]}", "Amatic-Bold.ttf", 60, (255,255,255), "right", (int((h/100)*90)), screen)
+                draw_text(f"Foto {args[0]}  ", "Amatic-Bold.ttf", 60, (255,255,255), "right", (int((h/100)*90)), screen)
 
         elif screentype == "upload":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
