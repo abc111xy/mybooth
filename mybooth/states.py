@@ -60,7 +60,7 @@ class StateMachine(object):
             
         elif state == "processing":
             self.active_state = "processing"
-            self.show.screen(self.screen, "processing")
+            self.show.screen(self.screen, "processing", self.pic_nr)
             self.last_pic = self.camera.copy_picture(self.path_to_pics + "raw/", self.last_pic)
             if self.last_pic == "":
                 self.logger.error("PROCESSING: Error: Could not copy picture from camera to mybooth")
@@ -112,7 +112,7 @@ class StateMachine(object):
             
         elif state == "show_pic":
             self.active_state = "show_pic"
-            self.show.screen(self.screen, "show", self.last_pic)
+            self.show.screen(self.screen, "show", self.last_pic, self.pic_nr)
             # now allow user inputs from buttons
             pygame.event.set_allowed(pygame.USEREVENT)
             
