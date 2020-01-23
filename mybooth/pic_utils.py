@@ -32,7 +32,7 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
     img_w, img_h = img.size
     
     # background
-    background = Image.new('RGB', (img_w+100, img_h+300), (255, 255, 255))
+    background = Image.new('RGB', (img_w+100, img_h+330), (255, 255, 255))
     bg_w, bg_h = background.size
     
     # offset of picture on background 
