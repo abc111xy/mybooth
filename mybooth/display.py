@@ -61,6 +61,7 @@ class draw_hud(object):
         self.pic_usb_connected = load_image("usb_connected.png", 40, 40)
         self.pic_usb_disconnected = load_image("usb_disconnected.png", 40, 40)
         self.pic_shutdown = load_image("shutdown.png", 40, 40)
+        self.pic_settings = load_image("settings.png", 40, 40)
         
         
     def update(self):
@@ -68,8 +69,11 @@ class draw_hud(object):
         draw_text(str(int(self.fpsClock.get_fps())) + " fps","", 30, (0,0,0), 80, 5, self.s)  
         draw_text("STATE: " + str(self.State_Machine.active_state),"", 30, (0,0,0), 80, 30, self.s)
         draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 30, (0,0,0), 480, 10, self.s)
-        draw_text(f"Cam Mem Free/Capacity:","", 30, (0,0,0), 1000, 5, self.s)
-        draw_text(f"{int(self.camera.storage()[0])}/{int(self.camera.storage()[1])}Mb","", 30, (0,0,0), 1100, 30, self.s)
+        draw_text(f"Cam Mem Free/Capacity:","", 30, (0,0,0), 900, 5, self.s)
+        draw_text(f"{int(self.camera.storage()[0])}/{int(self.camera.storage()[1])}Mb","", 30, (0,0,0), 1000, 30, self.s)
+        draw_text(f"Mouse x: {pygame.mouse.get_pos()[0]}","", 30, (0,0,0), 300, 5, self.s) 
+        draw_text(f"Mouse y: {pygame.mouse.get_pos()[1]}","", 30, (0,0,0), 300, 30, self.s) 
+        # network state
         if self.net.check_connection():
             self.object_areas.append(blit_image("wlan_connected.png", self.s, self.w-55, 5, 40, 40)) 
         else:
@@ -80,19 +84,21 @@ class draw_hud(object):
             usb_state = self.pic_usb_disconnected  
         else:
             usb_state = self.pic_usb_connected  
-        self.s.blit(usb_state, (self.w-165, 5))  
+        self.s.blit(usb_state, (self.w-165, 5))
+        self.s.blit(self.pic_settings, (self.w-220,5))  
         self.s.blit(self.pic_shutdown, (10, 5)) 
         #self.s.convert_alpha()  
         self.screen.blit(self.s, (0,0))    # (0,0) are the top-left coordinates
 
              
 class show(object):
-    def __init__(self, net, cam, object_areas, logger):
+    def __init__(self, net, cam, object_areas, logger, config):
         self.picture = None     # actual picture to show on screen 
         self.net = net
         self.cam = cam
         self.object_areas = object_areas
         self.logger= logger
+        self.config = config
         self.countdown_start_time = 0
         self.w = pygame.display.Info().current_w
         self.h = pygame.display.Info().current_h
@@ -151,7 +157,12 @@ class show(object):
             draw_text(f"Bild Nr. {picture}", "Amatic-Bold.ttf", 60, (255,255,255), "center", (int((h/100)*90)), screen)
             draw_text("Bearbeite Foto...", "Amatic-Bold.ttf", 150, (255,255,255), "center", (int((h/100)*55)), screen)
             pygame.display.update() #needed, cause the main loop is interrupted
-            
+ 
+        elif screentype == "settings":
+            screen.fill((0,0,0))
+            screen.blit(self.pic_process, ((w-self.pic_process.get_width())/2, 200))
+            draw_text(f"Hier Einstellungen", "Amatic-Bold.ttf", 60, (255,255,255), "center", (int((h/100)*90)), screen)
+                       
         elif screentype == "show":
             # load picture
             if self.picture == None:
@@ -176,7 +187,9 @@ class show(object):
             # text
             text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((20, int(h-260))))
-            draw_text(f"Bild Nr. {pic_nr}", "Amatic-Bold.ttf", 60, (255,255,255), "right", (int((h/100)*90)), screen)
+            #show picture index
+            if len(args) > 0 and self.config["show_picture_index"]: 
+                draw_text(f"Foto {args[0]}", "Amatic-Bold.ttf", 60, (255,255,255), "right", (int((h/100)*90)), screen)
 
         elif screentype == "upload":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
