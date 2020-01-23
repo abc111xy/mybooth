@@ -153,6 +153,10 @@ while run:
                     if sm.active_state == "settings":
                         sm.activate("main")
                     else:
+                        config = read_config('config.json')
+                        if config == "":
+                            print("ERROR: Configuration file couldn't be found!")
+                            sys.exit(-1)
                         sm.activate("settings")
 
             # if the middle button is released
