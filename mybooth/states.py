@@ -142,7 +142,7 @@ class StateMachine(object):
         '''Update screen backgrounds of states
         '''
         if self.active_state == "show_pic":
-            self.show.screen(self.screen, "show", self.last_pic)
+            self.show.screen(self.screen, "show", self.last_pic, self.pic_nr)
         elif self.active_state == "init":
             self.show.screen(self.screen, "init")
         elif self.active_state == "main":
