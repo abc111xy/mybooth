@@ -9,7 +9,7 @@ from mybooth.actions import SpriteAnimation, Countdown
 from mybooth.camera import cam_ctl
 from mybooth.pic_utils import process_pic, write_exif
 from mybooth.qr_upload import ftp_upload, gen_hash_filename, generate_qr_code
-from mybooth.utils import log_setup
+from mybooth.utils import log_setup, path_to_usb_drive, read_config, write_config
 
 
 class StateMachine(object):
@@ -43,8 +43,11 @@ class StateMachine(object):
             # allow user inputs from buttons
             pygame.event.set_allowed(pygame.USEREVENT)
             self.active_state = "main"
-            # if option message that only qr downloads are possible
-            self.show.screen(self.screen, "main", "", "onlyqr")
+            # if no usb drive then only qr downloads are possible. Display a message about that
+            if path_to_usb_drive() == "":
+                self.show.screen(self.screen, "main", "", "onlyqr")
+            else:
+                self.show.screen(self.screen, "main", "")
             
         elif state == "take_photo":
             self.active_state = "take_photo"
@@ -55,7 +58,13 @@ class StateMachine(object):
             if self.last_pic == "":
                 self.activate("error")
             else:
-                self.pic_nr+=1
+                #read counter
+                # if config["pic_save_filename_as_nr"]:
+                counter = read_config('counter.json')
+                self.pic_nr = counter['counter'] + 1
+                write_config("counter.json",{"counter":self.pic_nr})
+                #else:
+                #   self.pic_nr+=1
                 self.activate("processing")
             
         elif state == "processing":
