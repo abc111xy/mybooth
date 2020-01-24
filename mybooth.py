@@ -153,10 +153,7 @@ while run:
                     if sm.active_state == "settings":
                         sm.activate("main")
                     else:
-                        config = read_config('config.json')
-                        if config == "":
-                            print("ERROR: Configuration file couldn't be found!")
-                            sys.exit(-1)
+                        # use this to reload the program, but first make a cleanup of everything! -> os.execv(__file__, sys.argv)  # Run a new iteration of the current script, providing any command line args from the current iteration.
                         sm.activate("settings")
 
             # if the middle button is released
