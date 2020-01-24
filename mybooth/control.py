@@ -44,8 +44,9 @@ def add_button_event(button):
     if not pygame.event.get_blocked(pygame.USEREVENT):
         pygame.event.post(ev)
     else:
-        print("INPUT: input from buttons blocked")
-    print(f"INPUT: pushed {button}")
+        pass
+        #print("INPUT: input from buttons blocked")
+    #print(f"INPUT: pushed {button}")
 
 
 def init_gpio():    

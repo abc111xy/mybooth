@@ -1,8 +1,20 @@
 {
-    "Main":{
-        "start fullscreen":true
-    },
-    "Take Picture":{
-        "wait seconds before capture":3
-    }
+    "debug_mode":true,
+    "start_fullscreen":false,
+    "wait_seconds_before_capture":6,
+    "pic_save_filename_as_nr":false,
+    "path_to_pics":"/Pictures/fotobox/",
+    "net_check_url": "http://www.prinsenhof.de",
+    "net_check_timeout":3,
+    "ftp_server":"ftp.prinsenhof.de",
+    "ftp_user":"fotobox",
+    "ftp_pwd":"7jG3P\\j5-!J3",
+    "image_logo":"logo.jpg",
+    "image_logo_x":2000,
+    "image_logo_y":1960,
+    "image_text":"Feiern im",
+    "image_text_font":"DancingScript-Bold.ttf",
+    "image_text_color":[179,161,85,255],
+    "image_text_x":800,
+    "image_text_y":2050
 }
