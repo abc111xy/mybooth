@@ -195,7 +195,7 @@ class show(object):
             screen.blit(text_main, ((20, int(h-260))))
             #show picture index
             if len(args) > 0 and self.config["show_picture_index"]: 
-                draw_text(f"Foto {args[0]}  ", "Amatic-Bold.ttf", 60, (255,255,255), 1250, (int((h/100)*90)), screen)
+                draw_text(f"Foto  {args[0]}  ", "Amatic-Bold.ttf", 60, (255,255,255), 1250, (int((h/100)*90)), screen)
 
         elif screentype == "upload":
             font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
