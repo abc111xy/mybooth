@@ -16,6 +16,15 @@ def read_config(path_to_config="config.json"):
     return config
 
 
+def write_config(path_to_config, value):
+    try:
+        with open(path_to_config, 'w', encoding='utf-8') as fp:
+            json.dump(value, fp, indent=4,)
+    except IOError:
+        return False
+    return True
+    
+
 def path_to_usb_drive():
     usb_path="/media/pi/"
     # grab folders in usb_path
