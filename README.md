@@ -8,4 +8,6 @@
 [![GitHub issues-closed](https://img.shields.io/github/issues-closed/Naereen/StrapDown.js.svg)](https://GitHub.com/Naereen/StrapDown.js/issues?q=is%3Aissue+is%3Aclosed)
 
 # mybooth
-a simple python photobooth app
+a simple python photobooth app for the RaspberryPi.
+Using GPIOs for the user input.
+
