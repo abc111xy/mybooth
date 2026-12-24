@@ -16,7 +16,7 @@ from pathlib import Path
 from mybooth.control import init_gpio
 from mybooth.qr_upload import gen_hash_filename, generate_qr_code, ftp_upload 
 from mybooth.pic_utils import write_exif, process_pic
-from mybooth.states import StateMachine
+from mybooth.states import JobTimeout, StateMachine
 from mybooth.camera import cam_ctl
 from mybooth.display import show, draw_hud
 from mybooth.actions import SpriteAnimation, Countdown
@@ -25,6 +25,9 @@ from mybooth.utils import net_ctl, log_setup, read_config
 # init values
 objects = []
 object_areas = []
+
+# resolve resources relative to the project, not the caller's working directory
+os.chdir(Path(__file__).resolve().parent)
 
 # read configuration file
 config = read_config('config.json')
@@ -51,7 +54,7 @@ path_to_pics = str(Path.home()) + config['path_to_pics']
 init_gpio()
 
 #init camera
-camera = cam_ctl(logger)
+camera = cam_ctl(logger, config)
 
 # set framerate setting
 FPS = 60                        #frames per second setting
@@ -75,7 +78,7 @@ pygame.display.set_caption('mybooth - a simple python photobooth app')
 
 # start state machine and show first screen
 sm=StateMachine(screen,path_to_pics, camera, netctl, logger, objects, object_areas, config)
-sm.activate("init")
+sm.activate("usb_check")
 
 # init overlay info bar
 hud = draw_hud(screen,fpsClock, sm, netctl, camera, object_areas) 
@@ -87,10 +90,18 @@ if set_debug:
 # main loop
 run = True
 shutdown = False
+restart = False
 
 while run:
-    object_areas = []
+    object_areas.clear()
     for event in pygame.event.get():
+        if sm.active_state == "usb_check" and event.type in (
+                pygame.KEYDOWN, pygame.USEREVENT,
+                pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            sm.skip_usb_check()
+            continue
+        if sm.active_state == "settings" and sm.handle_event(event):
+            continue
         m_pos_x = pygame.mouse.get_pos()[0]
         m_pos_y = pygame.mouse.get_pos()[1]
         if set_debug: 
@@ -191,29 +202,31 @@ while run:
             pygame.mouse.set_visible(False)
      
     #update background screen depending on state
-    sm.update()
-        
-    # set/get framerate
-    time_passed = fpsClock.tick() / 1000.0
+    try:
+        sm.update()
+    except JobTimeout as exc:
+        logger.error(f"STATE: Job timed out ({exc}); exiting for service restart")
+        sm.activate("error")
+        time.sleep(4)
+        run = False
+        restart = True
 
-    # display objects in list 
-    for o in objects:
+    # set/get framerate
+    time_passed = fpsClock.tick(FPS) / 1000.0
+
+    # display objects in list
+    for o in objects[:]:
         status = o.update(time_passed, screen)
-        if status == False:
+        if status == False and o in objects:
             # if animation has finished delete object from animation list
             objects.remove(o)
             
     # show hud in debug mode
-    if set_debug or sm.active_state == "init":
+    if sm.active_state != "settings" and (set_debug or sm.active_state == "init"):
         hud.update()
         
-    # refresh display
-    if len(object_areas) > 0:
-        print("ja")
-        pygame.display.update(object_areas)
-        
-    else:
-        pygame.display.update()
+    # refresh the complete screen so preview and countdown areas are always visible
+    pygame.display.update()
     
             
 # exit
@@ -223,9 +236,14 @@ if shutdown:
 else:
     sm.activate("quit")
     
+sm.close()
+camera.close()
 netctl.quit()
 #GPIO.cleanup() # Clean up
 logger.info("mybooth quit --------------------------------------------------")
+
+if restart:
+    sys.exit(1)
 
 if shutdown:
     #subprocess.call(["sudo poweroff"])

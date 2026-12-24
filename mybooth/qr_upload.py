@@ -1,13 +1,12 @@
-import os
-import sys
-import fileinput
-
 import hashlib
-from PIL import Image
-from ftplib import FTP 
+import logging
+import os
+from ftplib import FTP
+
 import qrcode
 
-from pibooth.utils import LOGGER
+
+LOGGER = logging.getLogger('mybooth')
 
  
 def generate_qr_code(data,filename):
@@ -27,7 +26,7 @@ def generate_qr_code(data,filename):
     progressive=True)
 
 
-def ftp_upload(filename, uploadpath, serveraddress, user, pwd):
+def ftp_upload(filename, uploadpath, serveraddress, user, pwd, timeout=30):
     """Upload a file to an ftp server
     param filename: Name and path of local file
     param uploadpath: Path on the ftp server to store file
@@ -35,20 +34,26 @@ def ftp_upload(filename, uploadpath, serveraddress, user, pwd):
     param user: Username for the server
     param pwd: Password for the user on the server 
     """
-    ftp_status=False
+    ftp_status = False
     ftp = FTP()
     ftp.set_debuglevel(0)
     try:
-        ftp.connect(serveraddress, 21)
-        ftp.login(user,pwd)
-        ftp.cwd(uploadpath)
-        fp = open(filename, 'rb')
-        ftp.storbinary('STOR %s' % os.path.basename(filename), fp, 1024)
-        ftp_status=True
-        fp.close()
-        ftp.close()
+        ftp.connect(serveraddress, 21, timeout=timeout)
+        ftp.login(user, pwd)
+        if ftp.sock is not None:
+            ftp.sock.settimeout(timeout)
+        if uploadpath:
+            ftp.cwd(uploadpath)
+        with open(filename, 'rb') as fp:
+            ftp.storbinary('STOR %s' % os.path.basename(filename), fp, 1024)
+        ftp_status = True
     except Exception as e:
         LOGGER.error("FTP upload failed! " + str(e))
+    finally:
+        try:
+            ftp.close()
+        except Exception:
+            pass
     return ftp_status
 
     

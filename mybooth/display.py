@@ -1,15 +1,23 @@
 import os
 import time
+from pathlib import Path
+
 import pygame
 from pygame.locals import*
 from mybooth.utils import net_ctl, path_to_usb_drive
 from mybooth.camera import cam_ctl
+from mybooth.settings import SettingsView
+
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+FONT_DIR = BASE_DIR / "fonts"
+IMAGE_DIR = BASE_DIR / "images"
 
 
 def load_image(filename, w=0, h=0): 
     '''Load images with scaling and converting alpha
     '''       
-    image = pygame.image.load(os.getcwd() + "/images/" + filename).convert_alpha()
+    image = pygame.image.load(str(IMAGE_DIR / filename)).convert_alpha()
     if w > 0 and h > 0:     #scale image if value set
         image = pygame.transform.scale(image, (w,h))
     return image
@@ -18,7 +26,7 @@ def load_image(filename, w=0, h=0):
 def blit_image(filename, surface, pos_x, pos_y, w=0, h=0): 
     '''Load images with scaling and converting alpha
     '''       
-    image = pygame.image.load(os.getcwd() + "/images/" + filename).convert_alpha()
+    image = pygame.image.load(str(IMAGE_DIR / filename)).convert_alpha()
     if w > 0 and h > 0:     #scale image if value set
         image = pygame.transform.scale(image, (w,h))
     surface.blit(image, (pos_x,pos_y))
@@ -32,7 +40,7 @@ def draw_text(text, fontfile, size, color, position_x, position_y, on_surface):
     if fontfile == "":
         font_art = pygame.font.SysFont("", size)
     else:
-        font_art = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/" + fontfile, size)
+        font_art = pygame.font.Font(str(FONT_DIR / fontfile), size)
     text = font_art.render(text,1,color)
     if isinstance(position_x, str):
         if position_x == "center":
@@ -61,7 +69,7 @@ class draw_hud(object):
         self.pic_usb_connected = load_image("usb_connected.png", 40, 40)
         self.pic_usb_disconnected = load_image("usb_disconnected.png", 40, 40)
         self.pic_shutdown = load_image("shutdown.png", 40, 40)
-        self.pic_settings = load_image("settings.png", 40, 40)
+        self.pic_settings = load_image("camera2.png", 40, 40)
         
         
     def update(self):
@@ -69,8 +77,13 @@ class draw_hud(object):
         draw_text(str(int(self.fpsClock.get_fps())) + " fps","", 30, (0,0,0), 80, 5, self.s)  
         draw_text("STATE: " + str(self.State_Machine.active_state),"", 30, (0,0,0), 80, 30, self.s)
         draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 30, (0,0,0), 480, 10, self.s)
-        draw_text(f"Cam Mem Free/Capacity:","", 30, (0,0,0), 900, 5, self.s)
-        draw_text(f"{int(self.camera.storage()[0])}/{int(self.camera.storage()[1])}Mb","", 30, (0,0,0), 1000, 30, self.s)
+        draw_text("Cam Mem Free/Capacity:", "", 30, (0, 0, 0), 900, 5, self.s)
+        storage = self.camera.storage_info
+        if storage is None:
+            storage_text = "--/-- MB"
+        else:
+            storage_text = f"{int(storage[0])}/{int(storage[1])} MB"
+        draw_text(storage_text, "", 30, (0, 0, 0), 1000, 30, self.s)
         draw_text(f"Mouse x: {pygame.mouse.get_pos()[0]}","", 30, (0,0,0), 300, 5, self.s) 
         draw_text(f"Mouse y: {pygame.mouse.get_pos()[1]}","", 30, (0,0,0), 300, 30, self.s) 
         # network state
@@ -99,6 +112,7 @@ class show(object):
         self.object_areas = object_areas
         self.logger= logger
         self.config = config
+        self.settings_view = SettingsView(config)
         self.countdown_start_time = 0
         self.w = pygame.display.Info().current_w
         self.h = pygame.display.Info().current_h
@@ -110,6 +124,7 @@ class show(object):
         self.pic_capture_background = load_image("capture.png")
         # picture values
         self.picture = None
+        self.picture_path = None
         self.pic_size = (0,0)
         self.pic_format = 0
         
@@ -117,8 +132,29 @@ class show(object):
     def screen(self, screen, screentype, picture=None, *args):
         w = pygame.display.Info().current_w
         h = pygame.display.Info().current_h
-        if screentype == "init":
-            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120)
+        if screentype == "usb_check":
+            screen.fill((0, 0, 0))
+            draw_text('Kein USB-Stick erkannt', 'Amatic-Bold.ttf', 90,
+                      (255, 255, 255), 'center', 230, screen)
+            draw_text('Zum Überspringen eine beliebige Taste drücken.',
+                      'Amatic-Bold.ttf', 45, (255, 255, 255), 'center', 400, screen)
+            draw_text('Beim Einstecken eines Sticks startet die Anwendung automatisch.',
+                      'Amatic-Bold.ttf', 45, (255, 255, 255), 'center', 500, screen)
+            pygame.display.update()
+
+        elif screentype == "startup":
+            screen.fill((0, 0, 0))
+            days = self.config.get('ftp_retention_days', 30)
+            draw_text('Server-Speicher wird geprüft', 'Amatic-Bold.ttf', 80,
+                      (255, 255, 255), 'center', 250, screen)
+            draw_text(f'Bilder älter als {days} Tage werden vom Server gelöscht.',
+                      'Amatic-Bold.ttf', 45, (255, 255, 255), 'center', 400, screen)
+            draw_text('Bitte warten ...', 'Amatic-Bold.ttf', 45,
+                      (255, 255, 255), 'center', 500, screen)
+            pygame.display.update()
+
+        elif screentype == "init":
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             screen.blit(self.pic_arrow_down, ((w-200)/2,h-250))
             text_main = font2.render("Erstes  Testbild  aufnehmen",1,(255,255,255))
@@ -128,7 +164,7 @@ class show(object):
             
         elif screentype == "main":
             self.picture = None
-            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 200, bold=True)
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 200, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             screen.blit(self.pic_arrow_down, ((w//2)-(130/2),h-150))
             text_main = font2.render("Foto  aufnehmen",1,(255,255,255))
@@ -144,7 +180,6 @@ class show(object):
             # arrow look up to camera
             screen.blit(self.pic_arrow_up, (w/2-100,0))
             pygame.display.update() #needed, cause the main loop is interrupted
-            time.sleep(.5)
                         
         elif screentype == "countdown":
             screen.fill((0,0,0))
@@ -159,27 +194,23 @@ class show(object):
             pygame.display.update() #needed, cause the main loop is interrupted
  
         elif screentype == "settings":
-            screen.fill((0,0,0))
-            screen.blit(self.pic_process, (50, 50))
-            draw_text("Einstellungen", "Amatic-Bold.ttf", 100, (255,255,255), "center", (int((h/100)*5)), screen)
-            y=0
-            print(self.config)
-            for key,setting in self.config.items():
-                y+=1
-                draw_text(str(key), "", 20, (255,255,255), 300, 200+(22*y), screen)
-                draw_text(str(setting), "", 20, (255,255,255), 600, 200+(22*y), screen)
+            ftp_info = picture if isinstance(picture, dict) else None
+            status = args[0] if len(args) > 0 else ''
+            busy = args[1] if len(args) > 1 else False
+            self.settings_view.draw(screen, ftp_info, status, busy)
                        
         elif screentype == "show":
             # load picture
-            if self.picture == None:
+            if self.picture is None or self.picture_path != picture:
                 self.logger.info("SHOW: load pic " + str(picture))
                 self.picture = pygame.image.load(picture)
+                self.picture_path = picture
                 self.pic_size = self.picture.get_rect().size
                 self.pic_format = self.pic_size[0]/self.pic_size[1]
                 self.logger.debug(f"pic size: {self.pic_size}")
                 self.picture = pygame.transform.scale(self.picture, (int(h/100*70*self.pic_format),int(h/100*70)))
                 self.pic_size = self.picture.get_rect().size
-            font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 100)
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 100)
             screen.fill((0,0,0))
             # picture
             screen.blit(self.picture, (int((self.w - self.pic_size[0]) / 2), 10))
@@ -194,11 +225,11 @@ class show(object):
             text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
             screen.blit(text_main, ((20, int(h-260))))
             #show picture index
-            if len(args) > 0 and self.config["show_picture_index"]: 
+            if len(args) > 0 and self.config.get("show_picture_index", False):
                 draw_text(f"Foto  {args[0]}  ", "Amatic-Bold.ttf", 60, (255,255,255), 1250, (int((h/100)*90)), screen)
 
         elif screentype == "upload":
-            font = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf", 150)
+            font = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 150)
             screen.fill((0,0,0))
             screen.blit(self.pic_process, ((w-self.pic_process.get_width())/2, 200))
             txt_working = font.render("Bereite  QR-Code  für  download  vor",1,(255,255,255))
@@ -207,7 +238,7 @@ class show(object):
                          
         elif screentype == "qr_download":
             self.logger.info("SHOW: qr download")
-            font2 = pygame.font.Font("/home/pi/pibooth/pibooth/pibooth/fonts/Amatic-Bold.ttf",90)
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"),90)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             # qr code
             qr_code = pygame.image.load(os.getcwd() + "/link.png")
@@ -225,20 +256,20 @@ class show(object):
             draw_text("Die  Bilder  sind  nur  einige  Tage  als  download  verfügbar  und  werden  dann  automatisch  gelöscht.","Amatic-Bold.ttf",50,(255,255,255),"center", h/100*57,screen)
 
         elif screentype == "error":
-            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             text_main = font2.render("OOPS,  etwas  lief  schief",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
 
         elif screentype == "quit":
-            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             text_main = font2.render("Beende  Programm,  bitte  warten...",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             pygame.display.update() #needed, cause the main loop is quit
 
         elif screentype == "shutdown":
-            font2 = pygame.font.Font("./fonts/Amatic-Bold.ttf", 120, bold=True)
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120, bold=True)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             text_main = font2.render("Fahre  Fotobox  herunter,  bitte  warten  und  erst",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, ((h-text_main.get_height())/2)-100))

@@ -2,7 +2,7 @@ import logging
 import time
 import os
 import json
-from threading import Thread
+from threading import Event, Thread
 from urllib.request import Request, urlopen
 import urllib.error
 
@@ -11,7 +11,7 @@ def read_config(path_to_config="config.json"):
     try:
         with open(path_to_config, 'r', encoding='utf-8') as f:
             config = json.load(f)
-    except IOError:
+    except (IOError, json.JSONDecodeError, UnicodeError):
         config = ""
     return config
 
@@ -26,14 +26,19 @@ def write_config(path_to_config, value):
     
 
 def path_to_usb_drive():
-    usb_path="/media/pi/"
-    # grab folders in usb_path
-    dirs = os.listdir(usb_path)
-    # if there are pathes, get the first one and return full path
-    if len(dirs) > 0:
-        return "/media/pi/" + dirs[0] + "/"
-    else:
-        return ""
+    user = os.environ.get('USER') or os.environ.get('LOGNAME') or 'pi'
+    usb_paths = (f'/media/{user}/', '/media/pi/', f'/run/media/{user}/')
+    for usb_path in usb_paths:
+        if not os.path.isdir(usb_path):
+            continue
+        try:
+            dirs = [name for name in os.listdir(usb_path)
+                    if os.path.isdir(os.path.join(usb_path, name))]
+        except OSError:
+            continue
+        if dirs:
+            return os.path.join(usb_path, sorted(dirs)[0]) + "/"
+    return ""
         
 
 def log_setup(log_level=logging.DEBUG):
@@ -42,14 +47,15 @@ def log_setup(log_level=logging.DEBUG):
     formatter = logging.Formatter('%(asctime)s [%(threadName)-12.12s] - %(name)s - %(levelname)s - %(message)s')
     
     # setting up file logging    
-    fileHandler = logging.FileHandler('mybooth.log')
-    fileHandler.setFormatter(formatter)
-    logger.addHandler(fileHandler)
+    if not logger.handlers:
+        fileHandler = logging.FileHandler('mybooth.log')
+        fileHandler.setFormatter(formatter)
+        logger.addHandler(fileHandler)
 
-    # setting up console output
-    consoleHandler = logging.StreamHandler()
-    consoleHandler.setFormatter(formatter)
-    logger.addHandler(consoleHandler)
+        # setting up console output
+        consoleHandler = logging.StreamHandler()
+        consoleHandler.setFormatter(formatter)
+        logger.addHandler(consoleHandler)
     return logger
     
 
@@ -62,7 +68,9 @@ class net_ctl(object):
         self.old_status = False
         self.run = True
         self.connected = False
-        self.net_thread = Thread(target=self.thread_check_connection, args=(url, timeout, 10))
+        self.stop_event = Event()
+        self.net_thread = Thread(target=self.thread_check_connection, args=(url, timeout, 10),
+                                 daemon=True)
         self.logger.info("Starting external thread for network is connected check...")
         self.net_thread.start()
   
@@ -74,8 +82,9 @@ class net_ctl(object):
     def quit(self):
         self.logger.info("Quit signal send to external thread -check network connection-")
         self.run = False
-        
-        
+        self.stop_event.set()
+        self.net_thread.join(timeout=1)
+
     def thread_check_connection(self, url, max_time, wait_time):
         '''
         Function as external thread to check if raspi has connection to url 
@@ -85,8 +94,8 @@ class net_ctl(object):
         while self.run:
             try:
                 req = Request(url)
-                urlopen(req, timeout=max_time)
-                self.connected = True
+                with urlopen(req, timeout=max_time):
+                    self.connected = True
             except urllib.error.HTTPError as e:
                 #print(e.__dict__)
                 self.connected = False
@@ -98,6 +107,6 @@ class net_ctl(object):
                 self.connected = False
             except Exception as e:
                 self.logger.error(f"NET: Exception: {e}")
-            time.sleep(wait_time)           # dont use sleep, it holds back the closing of the programm. rewrite with microseconds + 10000 <=
+            self.stop_event.wait(wait_time)
         else:
             self.logger.info("Ending thread -check network connection-")

@@ -1,21 +1,22 @@
-from PIL import Image, ImageFont, ImageDraw 
+from pathlib import Path
+
+from PIL import Image, ImageFont, ImageDraw
 import piexif
 import os
 import datetime
-import time
 from mybooth.utils import path_to_usb_drive
+
+
+BASE_DIR = Path(__file__).resolve().parent.parent
 
       
 def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
-    starttime = time.time()*1000
-    #check file exists
-    while os.path.exists(pic_file) == False:
-        if starttime + 3 <= time.time()*1000:
-            logger.error("PROCESS: Error: Image file took to long to download from camera")
-            return ""  #break and return no filename
+    if not os.path.isfile(pic_file):
+        logger.error("PROCESS: Error: Image file did not arrive from camera")
+        return ""
 
     # company logo
-    logo = Image.open(os.getcwd()+"/images/"+config['image_logo'], 'r')
+    logo = Image.open(str(BASE_DIR / "images" / config.get('image_logo', 'logo.jpg')), 'r')
     logo_w, logo_h = logo.size
     logo = logo.convert("RGBA")
     datas = logo.getdata()
@@ -40,19 +41,22 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
     background.paste(img, offset)
     
     # offset of logo on background 
-    background.paste(logo, (config['image_logo_x'],config['image_logo_y']))
+    background.paste(logo, (config.get('image_logo_x', 2000),config.get('image_logo_y', 1960)))
     
     # add text
     draw = ImageDraw.Draw(background) 
-    font = ImageFont.truetype(r'./fonts/' + config['image_text_font'], config['image_text_font_size']) 
-    draw.text((config['image_text_x'], config['image_text_y']), config['image_text'], font = font, fill=(179,161,85,255)) 
+    font = ImageFont.truetype(str(BASE_DIR / "fonts" / config.get('image_text_font', 'DancingScript-Bold.ttf')),
+                              config.get('image_text_font_size', 100))
+    draw.text((config.get('image_text_x', 800), config.get('image_text_y', 2050)),
+              config.get('image_text', ''), font=font,
+              fill=tuple(config.get('image_text_color', [179, 161, 85, 255])))
     pic_time = datetime.datetime.now()    
     
     # save to internal memory if no usb drive exists
     if path_to_usb_drive() == "":
         if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
             os.makedirs(path_to_pics + pic_time.strftime("%d.%m.%y") + "/")
-        if config["pic_save_filename_as_nr"]:
+        if config.get("pic_save_filename_as_nr", False):
             pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + str(pic_nr) + ".jpg"
         else:
             pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
@@ -61,7 +65,7 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
     else:
         if not os.path.exists(path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/"):
             os.makedirs(path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/")
-        if config["pic_save_filename_as_nr"]:
+        if config.get("pic_save_filename_as_nr", False):
             pic_name_and_path = path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + str(pic_nr) + ".jpg"
         else:
             pic_name_and_path = path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
