@@ -78,3 +78,9 @@ Die Retention kann mit `ftp_retention_enabled`, `ftp_retention_days` und `ftp_up
 Das Optionsmenü zeigt die Einstellungen jetzt als bedienbare Oberfläche an. Boolean-Werte werden per Mausklick umgeschaltet, Zahlen über `-` und `+` verändert. Text- und Listenwerte können durch einen Klick auf den Wert und anschließendes Tippen bearbeitet werden; Enter speichert, Escape bricht ab. Die Änderungen werden direkt in `config.json` geschrieben.
 
 Links zeigt das Menü den konfigurierten FTP-Server und Upload-Pfad, die Anzahl der Dateien und Bilder sowie die Summe ihrer Dateigrößen. „Aktualisieren“ fragt die Werte erneut asynchron ab. Der Button unten löscht nach einer Sicherheitsabfrage alle erkannten Bilddateien in diesem Verzeichnis unabhängig von ihrem Alter; andere Dateitypen und andere Serververzeichnisse bleiben unverändert. Gelöschte Dateien werden auch aus `uploaded_files.json` entfernt. Die Timeouts für diese Menü-Jobs können optional über `settings_ftp_timeout` und `delete_all_timeout` konfiguriert werden.
+
+## Testmodus ohne Raspberry-Pi-Hardware
+
+Auf Systemen ohne `/proc/device-tree/model`, beispielsweise einem x86-Rechner mit Raspberry Pi OS Desktop, startet die Anwendung automatisch im Demo-Modus. GPIO wird dann nicht benötigt; Tastatur und Maus können verwendet werden. Eine Demo-Kamera erzeugt Testbilder, ohne gphoto2 oder USB-Kamera zu verwenden. FTP-Retention, Uploads, FTP-Abfragen und Server-Löschungen sowie das Herunterfahren des Systems sind im Demo-Modus deaktiviert.
+
+Auf einem echten Raspberry Pi bleibt der Hardware-Modus der Standard. Der Modus kann durch den optionalen Eintrag `"demo_mode": true` oder `"demo_mode": false` in `config.json` überschrieben werden.

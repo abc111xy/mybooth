@@ -183,6 +183,10 @@ class StateMachine(object):
         self._settings_dirty = False
 
     def _request_ftp_info(self):
+        if self.config.get('demo_mode'):
+            self.settings_status = 'FTP ist im Demo-Modus deaktiviert.'
+            self._settings_dirty = True
+            return False
         if not self.config.get('ftp_server'):
             self.settings_status = 'Kein FTP-Server konfiguriert.'
             self._settings_dirty = True
@@ -199,6 +203,10 @@ class StateMachine(object):
         return True
 
     def _start_delete_all(self):
+        if self.config.get('demo_mode'):
+            self.settings_status = 'Server-Löschung ist im Demo-Modus deaktiviert.'
+            self._settings_dirty = True
+            return False
         if not self.config.get('ftp_server'):
             self.settings_status = 'Kein FTP-Server konfiguriert.'
             self._settings_dirty = True
@@ -264,6 +272,9 @@ class StateMachine(object):
         return True
 
     def _upload_picture(self):
+        if self.config.get('demo_mode'):
+            self.logger.warning('UPLOAD: disabled in demo mode')
+            return False
         hashed_filename = gen_hash_filename(self.last_pic)
         upload_path = os.path.join(os.getcwd(), hashed_filename)
         ftp_path = self.config.get('ftp_upload_path', '')
@@ -327,7 +338,7 @@ class StateMachine(object):
             self.active_state = 'startup'
             self._startup_finished = False
             self._startup_notice_until = time.monotonic() + 3
-            if not self.config.get('ftp_retention_enabled', True):
+            if self.config.get('demo_mode') or not self.config.get('ftp_retention_enabled', True):
                 self.activate('init')
             else:
                 self.show.screen(self.screen, 'startup')

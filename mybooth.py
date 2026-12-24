@@ -18,6 +18,7 @@ from mybooth.qr_upload import gen_hash_filename, generate_qr_code, ftp_upload
 from mybooth.pic_utils import write_exif, process_pic
 from mybooth.states import JobTimeout, StateMachine
 from mybooth.camera import cam_ctl
+from mybooth.demo_camera import DemoCamera
 from mybooth.display import show, draw_hud
 from mybooth.actions import SpriteAnimation, Countdown
 from mybooth.utils import net_ctl, log_setup, read_config
@@ -50,11 +51,20 @@ pygame.font.init()
 set_debug = config['debug_mode']
 path_to_pics = str(Path.home()) + config['path_to_pics']
 
+# Use a hardware-free demo on development systems without Raspberry Pi hardware.
+demo_mode = config.get('demo_mode')
+if demo_mode is None:
+    demo_mode = not Path('/proc/device-tree/model').exists()
+config['demo_mode'] = demo_mode
+
 #init GPIO handling
 init_gpio()
 
 #init camera
-camera = cam_ctl(logger, config)
+if demo_mode:
+    camera = DemoCamera(logger, config)
+else:
+    camera = cam_ctl(logger, config)
 
 # set framerate setting
 FPS = 60                        #frames per second setting
@@ -78,7 +88,7 @@ pygame.display.set_caption('mybooth - a simple python photobooth app')
 
 # start state machine and show first screen
 sm=StateMachine(screen,path_to_pics, camera, netctl, logger, objects, object_areas, config)
-sm.activate("usb_check")
+sm.activate("startup" if demo_mode else "usb_check")
 
 # init overlay info bar
 hud = draw_hud(screen,fpsClock, sm, netctl, camera, object_areas) 
@@ -230,7 +240,7 @@ while run:
     
             
 # exit
-if shutdown:
+if shutdown and not demo_mode:
     sm.activate("shutdown")
     time.sleep(5)
 else:
@@ -245,7 +255,7 @@ logger.info("mybooth quit --------------------------------------------------")
 if restart:
     sys.exit(1)
 
-if shutdown:
+if shutdown and not demo_mode:
     #subprocess.call(["sudo poweroff"])
     os.system("sudo shutdown -P now");
     print("Fahre die Fotobox runter. Bitte mit dem ausschlaten warten bis der Bildschirm sich abschaltet!") 

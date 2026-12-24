@@ -1,6 +1,12 @@
-import RPi.GPIO as GPIO 
+import logging
 import threading
 import pygame
+
+try:
+    import RPi.GPIO as GPIO
+except Exception as exc:
+    GPIO = None
+    _GPIO_IMPORT_ERROR = exc
 
 
 class ButtonHandler(threading.Thread):
@@ -49,19 +55,29 @@ def add_button_event(button):
     #print(f"INPUT: pushed {button}")
 
 
-def init_gpio():    
-    GPIO.setmode(GPIO.BOARD)
-    GPIO.setup(16, GPIO.IN, pull_up_down=GPIO.PUD_UP)       
-    GPIO.setup(18, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-    GPIO.setup(22, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+def init_gpio():
+    if GPIO is None:
+        logging.getLogger('mybooth').warning(
+            f'GPIO: nicht verfügbar ({_GPIO_IMPORT_ERROR}); Tastatur und Maus werden verwendet.')
+        return False
+    try:
+        GPIO.setmode(GPIO.BOARD)
+        GPIO.setup(16, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+        GPIO.setup(18, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+        GPIO.setup(22, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 
-    btn_1_hndlr = ButtonHandler(16, add_button_event, edge='falling', bouncetime=50)
-    btn_2_hndlr = ButtonHandler(18, add_button_event, edge='falling', bouncetime=50)
-    btn_3_hndlr = ButtonHandler(22, add_button_event, edge='falling', bouncetime=50)
-    btn_1_hndlr.start()
-    btn_2_hndlr.start()
-    btn_3_hndlr.start()
-    GPIO.add_event_detect(16, GPIO.RISING, callback=btn_1_hndlr)
-    GPIO.add_event_detect(18, GPIO.RISING, callback=btn_2_hndlr)
-    GPIO.add_event_detect(22, GPIO.RISING, callback=btn_3_hndlr)
+        btn_1_hndlr = ButtonHandler(16, add_button_event, edge='falling', bouncetime=50)
+        btn_2_hndlr = ButtonHandler(18, add_button_event, edge='falling', bouncetime=50)
+        btn_3_hndlr = ButtonHandler(22, add_button_event, edge='falling', bouncetime=50)
+        btn_1_hndlr.start()
+        btn_2_hndlr.start()
+        btn_3_hndlr.start()
+        GPIO.add_event_detect(16, GPIO.RISING, callback=btn_1_hndlr)
+        GPIO.add_event_detect(18, GPIO.RISING, callback=btn_2_hndlr)
+        GPIO.add_event_detect(22, GPIO.RISING, callback=btn_3_hndlr)
+        return True
+    except Exception as exc:
+        logging.getLogger('mybooth').warning(
+            f'GPIO: Initialisierung fehlgeschlagen ({exc}); Tastatur und Maus werden verwendet.')
+        return False
 
