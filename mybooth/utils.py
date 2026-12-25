@@ -2,6 +2,7 @@ import logging
 import time
 import os
 import json
+import subprocess
 from threading import Event, Thread
 from urllib.request import Request, urlopen
 import urllib.error
@@ -40,6 +41,33 @@ def path_to_usb_drive():
             return os.path.join(usb_path, sorted(dirs)[0]) + "/"
     return ""
         
+
+def get_wifi_ssid():
+    """Return the active wireless SSID, or an empty string if unavailable."""
+    commands = (
+        ['iwgetid', '-r'],
+        ['nmcli', '-t', '-f', 'ACTIVE,SSID', 'dev', 'wifi'],
+    )
+    for index, command in enumerate(commands):
+        try:
+            result = subprocess.run(command, capture_output=True, text=True,
+                                    timeout=1, check=False)
+        except (OSError, subprocess.SubprocessError, UnicodeError):
+            continue
+        if result.returncode != 0:
+            continue
+        if index == 0:
+            ssid = result.stdout.strip()
+            if ssid:
+                return ssid
+        else:
+            for line in result.stdout.splitlines():
+                if line.startswith('yes:'):
+                    ssid = line.split(':', 1)[1].strip()
+                    if ssid:
+                        return ssid
+    return ''
+
 
 def log_setup(log_level=logging.DEBUG):
     logger = logging.getLogger('mybooth')

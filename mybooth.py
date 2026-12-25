@@ -112,8 +112,6 @@ while run:
             continue
         if sm.active_state == "settings" and sm.handle_event(event):
             continue
-        m_pos_x = pygame.mouse.get_pos()[0]
-        m_pos_y = pygame.mouse.get_pos()[1]
         if set_debug: 
             pass              # in debug log every new event
             #logger.debug("EVENTS:" + str(event))
@@ -167,15 +165,17 @@ while run:
         if event.type == pygame.MOUSEBUTTONUP:
             # if the left button is released
             if event.button == 1:
-                if set_debug == True and (m_pos_x >= 10) and (m_pos_x <= 50) and (m_pos_y >= 5) and (m_pos_y <= 45):
-                    run = False
-                    shutdown = True
-                if set_debug == True and (m_pos_x >= 1220) and (m_pos_x <= 1260) and (m_pos_y >= 5) and (m_pos_y <= 45):
-                    if sm.active_state == "settings":
-                        sm.activate("main")
-                    else:
-                        # use this to reload the program, but first make a cleanup of everything! -> os.execv(__file__, sys.argv)  # Run a new iteration of the current script, providing any command line args from the current iteration.
+                if set_debug and sm.active_state != "settings":
+                    if hud.shutdown_rect.collidepoint(event.pos):
+                        run = False
+                        shutdown = True
+                        continue
+                    if hud.settings_rect.collidepoint(event.pos):
                         sm.activate("settings")
+                        continue
+                    if hud.wlan_rect.collidepoint(event.pos):
+                        hud.show_wifi()
+                        continue
 
             # if the middle button is released
             elif event.button == 2:

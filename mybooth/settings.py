@@ -312,6 +312,9 @@ class SettingsView:
         return 'changed' if self._save(key, new_value) else True
 
     def _handle_click(self, position):
+        if self._back_rect is not None and self._back_rect.collidepoint(position):
+            self.confirm_delete = False
+            return 'back'
         if self.confirm_delete:
             if (self._confirm_yes_rect is not None and
                     self._confirm_yes_rect.collidepoint(position)):
@@ -319,8 +322,6 @@ class SettingsView:
                 return 'delete_all'
             self.confirm_delete = False
             return True
-        if self._back_rect is not None and self._back_rect.collidepoint(position):
-            return 'close'
         if self._refresh_rect is not None and self._refresh_rect.collidepoint(position):
             return 'refresh'
         if self._delete_rect is not None and self._delete_rect.collidepoint(position):
@@ -343,6 +344,12 @@ class SettingsView:
 
     def _handle_edit_event(self, event):
         if event.type == pygame.MOUSEBUTTONUP:
+            position = getattr(event, 'pos', None)
+            if (self._back_rect is not None and position is not None and
+                    self._back_rect.collidepoint(position)):
+                self.editing_key = None
+                self.edit_text = ''
+                return 'back'
             self.editing_key = None
             self.edit_text = ''
             return True
@@ -381,5 +388,5 @@ class SettingsView:
             return True
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             self.confirm_delete = False
-            return 'close'
+            return 'back'
         return None

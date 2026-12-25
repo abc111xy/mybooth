@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pygame
 from pygame.locals import*
-from mybooth.utils import net_ctl, path_to_usb_drive
+from mybooth.utils import net_ctl, path_to_usb_drive, get_wifi_ssid
 from mybooth.camera import cam_ctl
 from mybooth.settings import SettingsView
 
@@ -70,13 +70,22 @@ class draw_hud(object):
         self.pic_usb_disconnected = load_image("usb_disconnected.png", 40, 40)
         self.pic_shutdown = load_image("shutdown.png", 40, 40)
         self.pic_settings = load_image("camera2.png", 40, 40)
-        
-        
+        self.shutdown_rect = pygame.Rect(10, 5, 40, 40)
+        self.settings_rect = pygame.Rect(60, 5, 190, 40)
+        self.wlan_rect = pygame.Rect(self.w - 55, 5, 40, 40)
+        self.wifi_text = ''
+        self.wifi_until = 0
+
+    def show_wifi(self):
+        ssid = get_wifi_ssid()
+        self.wifi_text = 'WLAN: ' + ssid if ssid else 'Kein WLAN verbunden'
+        self.wifi_until = time.monotonic() + 5
+
     def update(self):
         self.s.fill((254,245,223)) #,125))
-        draw_text(str(int(self.fpsClock.get_fps())) + " fps","", 30, (0,0,0), 80, 5, self.s)  
-        draw_text("STATE: " + str(self.State_Machine.active_state),"", 30, (0,0,0), 80, 30, self.s)
-        draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 30, (0,0,0), 480, 10, self.s)
+        draw_text(str(int(self.fpsClock.get_fps())) + " fps","", 30, (0,0,0), 270, 5, self.s)
+        draw_text("STATE: " + str(self.State_Machine.active_state),"", 30, (0,0,0), 270, 30, self.s)
+        draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 30, (0,0,0), 600, 10, self.s)
         draw_text("Cam Mem Free/Capacity:", "", 30, (0, 0, 0), 900, 5, self.s)
         storage = self.camera.storage_info
         if storage is None:
@@ -84,8 +93,8 @@ class draw_hud(object):
         else:
             storage_text = f"{int(storage[0])}/{int(storage[1])} MB"
         draw_text(storage_text, "", 30, (0, 0, 0), 1000, 30, self.s)
-        draw_text(f"Mouse x: {pygame.mouse.get_pos()[0]}","", 30, (0,0,0), 300, 5, self.s) 
-        draw_text(f"Mouse y: {pygame.mouse.get_pos()[1]}","", 30, (0,0,0), 300, 30, self.s) 
+        draw_text(f"Mouse x: {pygame.mouse.get_pos()[0]}","", 30, (0,0,0), 430, 5, self.s)
+        draw_text(f"Mouse y: {pygame.mouse.get_pos()[1]}","", 30, (0,0,0), 430, 30, self.s)
         # network state
         if self.net.check_connection():
             self.object_areas.append(blit_image("wlan_connected.png", self.s, self.w-55, 5, 40, 40)) 
@@ -98,10 +107,19 @@ class draw_hud(object):
         else:
             usb_state = self.pic_usb_connected  
         self.s.blit(usb_state, (self.w-165, 5))
-        self.s.blit(self.pic_settings, (self.w-220,5))  
-        self.s.blit(self.pic_shutdown, (10, 5)) 
-        #self.s.convert_alpha()  
+        self.s.blit(self.pic_shutdown, (10, 5))
+        pygame.draw.rect(self.s, (220, 210, 190), self.settings_rect)
+        self.s.blit(self.pic_settings, (60, 5))
+        draw_text("Einstellungen", "", 22, (0, 0, 0), 108, 12, self.s)
+        #self.s.convert_alpha()
         self.screen.blit(self.s, (0,0))    # (0,0) are the top-left coordinates
+        if time.monotonic() < self.wifi_until:
+            notice_width = min(700, self.w - 40)
+            notice = pygame.Rect((self.w - notice_width) // 2, 60, notice_width, 70)
+            pygame.draw.rect(self.screen, (30, 30, 30), notice)
+            pygame.draw.rect(self.screen, (254, 245, 223), notice, 2)
+            draw_text(self.wifi_text[:70], "", 28, (255, 255, 255),
+                      notice.x + 20, notice.y + 20, self.screen)
 
              
 class show(object):

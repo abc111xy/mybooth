@@ -263,7 +263,7 @@ class StateMachine(object):
         if not action:
             return False
         self._settings_dirty = True
-        if action == 'close':
+        if action == 'back':
             self.activate('main')
         elif action == 'refresh':
             self._request_ftp_info()
