@@ -151,7 +151,10 @@ class draw_hud(object):
         self._usb_info_updated_at = 0.0
         self.usb_panel_rect = None
         self.usb_close_rect = None
+        self.wifi_open = False
         self.wifi_text = ''
+        self.wifi_panel_rect = None
+        self.wifi_close_rect = None
         self.wifi_until = 0
         self.help_entries = (
             ('Enter', 'Foto aufnehmen (Start / Hauptbildschirm)'),
@@ -195,14 +198,23 @@ class draw_hud(object):
         return self.usb_info
 
     def show_wifi(self):
+        if self.wifi_open:
+            self.wifi_open = False
+            return
         ssid = get_wifi_ssid()
-        self.wifi_text = 'WLAN: ' + ssid if ssid else 'Kein WLAN verbunden'
-        self.wifi_until = time.monotonic() + 5
+        self.wifi_text = ssid if ssid else ''
+        self.wifi_open = True
+        self.help_open = False
+        self.usb_open = False
+
+    def close_wifi(self):
+        self.wifi_open = False
 
     def toggle_help(self):
         self.help_open = not self.help_open
         if self.help_open:
             self.usb_open = False
+            self.wifi_open = False
 
     def close_help(self):
         self.help_open = False
@@ -214,6 +226,7 @@ class draw_hud(object):
             self._refresh_usb_info(force=True)
             self.usb_open = True
             self.help_open = False
+            self.wifi_open = False
 
     def close_usb(self):
         self.usb_open = False
@@ -292,6 +305,27 @@ class draw_hud(object):
             surface.blit(surf, (cur_x, y + (h - surf.get_height()) // 2))
             cur_x += surf.get_width() + gap
         return rect
+
+    def _draw_wifi_window(self, mouse_pos):
+        w, _ = _surface_size(self.screen)
+        panel_w = min(500, w - 40)
+        panel_h = 170
+        self.wifi_panel_rect, self.wifi_close_rect = self._draw_popup_frame(
+            'WLAN-Informationen', panel_w, panel_h, mouse_pos)
+        panel_x = self.wifi_panel_rect.x
+        panel_y = self.wifi_panel_rect.y
+        connected = self.net.check_connection()
+
+        if self.wifi_text:
+            draw_text('Netzwerk (SSID):', '', 22, self._ACCENT, panel_x + 24, panel_y + 74, self.screen)
+            draw_text(self.wifi_text[:40], '', 22, self._TEXT, panel_x + 195, panel_y + 74, self.screen)
+        else:
+            draw_text('Kein WLAN verbunden', '', 24, self._ACCENT, panel_x + 24, panel_y + 74, self.screen)
+
+        status_label = 'Internetverbindung aktiv' if connected else 'Keine Internetverbindung'
+        status_color = (96, 200, 128) if connected else (224, 92, 82)
+        draw_text('Status:', '', 22, self._ACCENT, panel_x + 24, panel_y + 110, self.screen)
+        draw_text(status_label, '', 22, status_color, panel_x + 195, panel_y + 110, self.screen)
 
     def _draw_help_window(self, mouse_pos):
         w, _ = _surface_size(self.screen)
@@ -507,13 +541,11 @@ class draw_hud(object):
 
         self.screen.blit(self.s, (0, 0))
 
-        if time.monotonic() < self.wifi_until:
-            notice_width = min(700, self.w - 40)
-            notice = pygame.Rect((self.w - notice_width) // 2, self.BAR_HEIGHT + 12, notice_width, 64)
-            _draw_rounded_rect(self.screen, (26, 29, 36), notice, radius=10)
-            _draw_rounded_rect(self.screen, self._ACCENT, notice, 2, radius=10)
-            draw_text(self.wifi_text[:70], "", 24, self._TEXT,
-                      notice.x + 20, notice.y + 20, self.screen)
+        if self.wifi_open:
+            self._draw_wifi_window(mouse_pos)
+        else:
+            self.wifi_panel_rect = None
+            self.wifi_close_rect = None
         if self.help_open:
             self._draw_help_window(mouse_pos)
         else:

@@ -124,6 +124,7 @@ try:
                         set_debug = False
                         hud.close_help()
                         hud.close_usb()
+                        hud.close_wifi()
                         pygame.mouse.set_visible(False)
                     else:
                         set_debug = True
@@ -176,12 +177,14 @@ try:
                         if hud.shutdown_rect.collidepoint(event.pos):
                             hud.close_help()
                             hud.close_usb()
+                            hud.close_wifi()
                             run = False
                             shutdown = True
                             continue
                         if hud.settings_rect.collidepoint(event.pos):
                             hud.close_help()
                             hud.close_usb()
+                            hud.close_wifi()
                             sm.activate("settings")
                             continue
                         if hud.help_rect.collidepoint(event.pos):
@@ -191,9 +194,10 @@ try:
                             hud.toggle_usb()
                             continue
                         if hud.wlan_rect.collidepoint(event.pos):
-                            hud.close_help()
-                            hud.close_usb()
                             hud.show_wifi()
+                            continue
+                        if hud.wifi_open:
+                            hud.close_wifi()
                             continue
                         if hud.help_open:
                             if (hud.help_close_rect is not None and hud.help_close_rect.collidepoint(event.pos)) or (
@@ -223,9 +227,11 @@ try:
                     print (f"obj_areas: {object_areas}")
 
             # Keyboard quit
-            if event.type == KEYDOWN and event.key == K_ESCAPE and sm.active_state != "settings" and (hud.help_open or hud.usb_open):
+            if event.type == KEYDOWN and event.key == K_ESCAPE and sm.active_state != "settings" and (
+                    hud.help_open or hud.usb_open or hud.wifi_open):
                 hud.close_help()
                 hud.close_usb()
+                hud.close_wifi()
                 continue
             if (event.type == pygame.QUIT) or (event.type == KEYDOWN and event.key == K_ESCAPE): # or (event.type==USEREVENT and event.button==18):
                 run = False

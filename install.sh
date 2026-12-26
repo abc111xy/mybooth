@@ -31,6 +31,8 @@ DESKTOP_FILE="$DESKTOP_DIR/mybooth.desktop"
 AUTOSTART_DIR="$RUN_HOME/.config/autostart"
 AUTOSTART_FILE="$AUTOSTART_DIR/mybooth.desktop"
 LOCK_FILE="$RUN_HOME/.mybooth.lock"
+USER_SYSTEMD_DIR="$RUN_HOME/.config/systemd/user"
+USER_SERVICE_FILE="$USER_SYSTEMD_DIR/mybooth.service"
 
 mapfile -t APT_PACKAGES < <(sed '/^[[:space:]]*#/d;/^[[:space:]]*$/d' "$SOURCE_DIR/raspberry-pi-apt-requirements.txt")
 if ((${#APT_PACKAGES[@]} == 0)); then
@@ -90,6 +92,27 @@ if [[ -f "$OLD_SERVICE_FILE" ]]; then
     sudo systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 
+echo "Erstelle systemd-User-Dienst (Restart=on-failure) ..."
+USER_SERVICE_TMP="$(mktemp)"
+cat >"$USER_SERVICE_TMP" <<EOF
+[Unit]
+Description=mybooth Fotobox
+After=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=$INSTALL_DIR
+ExecStart=/usr/bin/flock -n $LOCK_FILE $VENV_DIR/bin/python $INSTALL_DIR/mybooth.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target
+EOF
+sudo -u "$RUN_USER" mkdir -p "$USER_SYSTEMD_DIR"
+sudo -u "$RUN_USER" install -m 644 "$USER_SERVICE_TMP" "$USER_SERVICE_FILE"
+rm -f "$USER_SERVICE_TMP"
+
 echo "Erstelle Desktop-Starter und Autostart mit Kamera-Icon ..."
 DESKTOP_TMP="$(mktemp)"
 cat >"$DESKTOP_TMP" <<EOF
@@ -98,7 +121,7 @@ Version=1.0
 Type=Application
 Name=mybooth Fotobox
 Comment=Fotobox starten
-Exec=/usr/bin/flock -n $LOCK_FILE $VENV_DIR/bin/python $INSTALL_DIR/mybooth.py
+Exec=/usr/bin/env sh -c 'systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY XDG_RUNTIME_DIR 2>/dev/null; exec systemctl --user start mybooth.service'
 Path=$INSTALL_DIR
 Icon=$INSTALL_DIR/images/camera2.png
 Terminal=false
@@ -118,12 +141,19 @@ if command -v gio >/dev/null 2>&1; then
     sudo -u "$RUN_USER" gio set "$DESKTOP_FILE" metadata::trusted true >/dev/null 2>&1 || true
 fi
 
+if [[ -S "/run/user/$(id -u "$RUN_USER")/bus" ]]; then
+    sudo -u "$RUN_USER" XDG_RUNTIME_DIR="/run/user/$(id -u "$RUN_USER")" \
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+fi
+
 echo "Installation abgeschlossen."
 if [[ "${2:-}" == "--no-start" ]]; then
     echo "Autostart wurde nicht eingerichtet (--no-start)."
 else
     echo "Autostart: $AUTOSTART_FILE"
 fi
+echo "User-Service: $USER_SERVICE_FILE (Restart=on-failure)"
+echo "Status: systemctl --user status mybooth.service"
 echo "Desktop: $DESKTOP_FILE"
 echo "Log: $INSTALL_DIR/mybooth.log"
 echo "Kamera: gphoto2 --auto-detect && gphoto2 --list-config"

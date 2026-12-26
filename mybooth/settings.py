@@ -644,6 +644,40 @@ class SettingsView:
                     lbl = self._font(20).render(shown, True, WHITE if value else GREY)
                     screen.blit(lbl, (pill_rect.x + (pill_rect.width - lbl.get_width()) // 2,
                                       pill_rect.y + (pill_rect.height - lbl.get_height()) // 2))
+                elif key == 'image_text':
+                    if is_editing:
+                        _draw_rounded_rect(screen, (22, 24, 30), value_rect, radius=6)
+                        _draw_rounded_rect(screen, ACCENT, value_rect, 1, radius=6)
+                    overlay_rgb = _parse_color(self.config.get('image_text_color'))
+                    text_color = overlay_rgb if overlay_rgb is not None else val_color
+                    lum = (0.299 * text_color[0] + 0.587 * text_color[1] + 0.114 * text_color[2])
+                    if lum < 70 and not is_editing:
+                        _draw_rounded_rect(screen, (230, 232, 238), value_rect, radius=6)
+                    preview_font = self._preview_font(self.config.get('image_text_font', ''), 26)
+                    if preview_font is not None:
+                        try:
+                            text_to_render = shown
+                            surf = preview_font.render(text_to_render, True, text_color)
+                            max_tw = max(20, value_rect.width - 16)
+                            if surf.get_width() > max_tw and len(text_to_render) > 4:
+                                keep = max(1, int(len(text_to_render) * max_tw / surf.get_width()) - 3)
+                                surf = preview_font.render(text_to_render[:keep] + '...', True, text_color)
+                            screen.blit(surf, (
+                                value_x + 8,
+                                value_rect.y + (value_rect.height - surf.get_height()) // 2,
+                            ))
+                        except Exception:
+                            self._text(
+                                screen, shown, value_x + 8,
+                                row_y + (row_height - font_size) // 2 + 2,
+                                font_size, text_color, max_width=value_rect.width - 14,
+                            )
+                    else:
+                        self._text(
+                            screen, shown, value_x + 8,
+                            row_y + (row_height - font_size) // 2 + 2,
+                            font_size, text_color, max_width=value_rect.width - 14,
+                        )
                 elif key == 'image_text_color':
                     swatch_w = 48
                     swatch_h = 26
