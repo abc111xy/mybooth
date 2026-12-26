@@ -56,18 +56,30 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
               fill=text_color)
     pic_time = datetime.datetime.now()    
     
-    # save to internal memory if no usb drive exists
+    # save to usb drive if writable, otherwise fall back to internal memory
     usb_drive = path_to_usb_drive()
-    base_output_dir = path_to_pics if usb_drive == "" else usb_drive
-    output_dir = os.path.normpath(os.path.join(base_output_dir, pic_time.strftime("%d.%m.%y")))
-    os.makedirs(output_dir, exist_ok=True)
-    if config.get("pic_save_filename_as_nr", False):
-        filename = "Prinsenhof-" + str(pic_nr) + ".jpg"
-    else:
-        filename = "Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
-    pic_name_and_path = os.path.normpath(os.path.join(output_dir, filename))
-    logger.info("PROCESS: Pic: " + pic_name_and_path)
-    background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
+    candidate_bases = [usb_drive, path_to_pics] if usb_drive else [path_to_pics]
+    pic_name_and_path = ""
+    for index, base_output_dir in enumerate(candidate_bases):
+        output_dir = os.path.normpath(os.path.join(base_output_dir, pic_time.strftime("%d.%m.%y")))
+        if config.get("pic_save_filename_as_nr", False):
+            filename = "Prinsenhof-" + str(pic_nr) + ".jpg"
+        else:
+            filename = "Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
+        candidate_path = os.path.normpath(os.path.join(output_dir, filename))
+        try:
+            os.makedirs(output_dir, exist_ok=True)
+            logger.info("PROCESS: Pic: " + candidate_path)
+            background.save(candidate_path, "JPEG", quality=85, optimize=True, progressive=True)
+            pic_name_and_path = candidate_path
+            break
+        except OSError as exc:
+            if index + 1 < len(candidate_bases):
+                logger.warning(
+                    f"PROCESS: Could not save to {candidate_path} ({exc}); falling back to internal storage"
+                )
+            else:
+                raise
     
     # write exif into file
     write_exif(pic_name_and_path, 0, "000", logger)

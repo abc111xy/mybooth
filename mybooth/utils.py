@@ -26,6 +26,18 @@ def write_config(path_to_config, value):
     return True
     
 
+def _is_writable_dir(path):
+    if not os.path.isdir(path):
+        return False
+    if hasattr(os, 'statvfs') and hasattr(os, 'ST_RDONLY'):
+        try:
+            if os.statvfs(path).f_flag & os.ST_RDONLY:
+                return False
+        except OSError:
+            return False
+    return os.access(path, os.W_OK | os.X_OK)
+
+
 def path_to_usb_drive():
     user = os.environ.get('USER') or os.environ.get('LOGNAME') or 'pi'
     usb_paths = (f'/media/{user}/', '/media/pi/', f'/run/media/{user}/')
@@ -37,8 +49,10 @@ def path_to_usb_drive():
                     if os.path.isdir(os.path.join(usb_path, name))]
         except OSError:
             continue
-        if dirs:
-            return os.path.join(usb_path, sorted(dirs)[0]) + "/"
+        for name in sorted(dirs):
+            candidate = os.path.join(usb_path, name)
+            if _is_writable_dir(candidate):
+                return candidate + "/"
     return ""
         
 

@@ -102,155 +102,159 @@ run = True
 shutdown = False
 restart = False
 
-while run:
-    object_areas.clear()
-    for event in pygame.event.get():
-        if sm.active_state == "usb_check" and event.type in (
-                pygame.KEYDOWN, pygame.USEREVENT,
-                pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
-            sm.skip_usb_check()
-            continue
-        if sm.active_state == "settings" and sm.handle_event(event):
-            continue
-        if set_debug: 
-            pass              # in debug log every new event
-            #logger.debug("EVENTS:" + str(event))
- 
-        if event.type == pygame.KEYDOWN:
-            # debug mode on/off
-            if event.key == pygame.K_d:
-                if set_debug:
-                    set_debug = False
-                    hud.close_help()
-                    pygame.mouse.set_visible(False)
-                else:
-                    set_debug = True
-                    pygame.mouse.set_visible(True)
-            
-            # fullscreen toggle
-            if event.key == pygame.K_f:
-                pygame.display.toggle_fullscreen()
-                w = pygame.display.Info().current_w
-                h = pygame.display.Info().current_h
-                w_w, h_w = pygame.display.get_surface().get_size()
-                # compare screen and surface sizes to get fullscreen or window mode
-                #logger.debug(f"Display info: {pygame.display.get_window_size()}") <- work @ pygame 2.0
-                if w == w_w:            # does not work, better check window size
-                    pygame.mouse.set_visible(False)
-                else:
-                    pygame.mouse.set_visible(True)
+try:
+    while run:
+        object_areas.clear()
+        for event in pygame.event.get():
+            if sm.active_state == "usb_check" and event.type in (
+                    pygame.KEYDOWN, pygame.USEREVENT,
+                    pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                sm.skip_usb_check()
+                continue
+            if sm.active_state == "settings" and sm.handle_event(event):
+                continue
+            if set_debug:
+                pass              # in debug log every new event
+                #logger.debug("EVENTS:" + str(event))
 
-        # if any mouse button is pressed
-        if event.type == pygame.MOUSEBUTTONDOWN:
-            # if the left button is pressed
-            if event.button == 1:
-                pass
-
-            # if the middle button is pressed
-            elif event.button == 2:
-                pass
-
-            # if the right button is pressed
-            elif event.button == 3:
-                pass
-                
-            # if the wheel is turned forward
-            elif event.button == 4:
-                pass
-                
-            # if the wheel is turned back
-            elif event.button == 5:
-                pass
-
-        # if any mouse button is released
-        if event.type == pygame.MOUSEBUTTONUP:
-            # if the left button is released
-            if event.button == 1:
-                if set_debug and sm.active_state != "settings":
-                    if hud.shutdown_rect.collidepoint(event.pos):
+            if event.type == pygame.KEYDOWN:
+                # debug mode on/off
+                if event.key == pygame.K_d:
+                    if set_debug:
+                        set_debug = False
                         hud.close_help()
-                        run = False
-                        shutdown = True
-                        continue
-                    if hud.settings_rect.collidepoint(event.pos):
-                        hud.close_help()
-                        sm.activate("settings")
-                        continue
-                    if hud.help_rect.collidepoint(event.pos):
-                        hud.toggle_help()
-                        continue
-                    if hud.wlan_rect.collidepoint(event.pos):
-                        hud.show_wifi()
-                        continue
-                    if hud.help_open:
-                        if (hud.help_close_rect is not None and hud.help_close_rect.collidepoint(event.pos)) or (
-                                hud.help_panel_rect is not None and not hud.help_panel_rect.collidepoint(event.pos)):
+                        pygame.mouse.set_visible(False)
+                    else:
+                        set_debug = True
+                        pygame.mouse.set_visible(True)
+
+                # fullscreen toggle
+                if event.key == pygame.K_f:
+                    pygame.display.toggle_fullscreen()
+                    w = pygame.display.Info().current_w
+                    h = pygame.display.Info().current_h
+                    w_w, h_w = pygame.display.get_surface().get_size()
+                    # compare screen and surface sizes to get fullscreen or window mode
+                    #logger.debug(f"Display info: {pygame.display.get_window_size()}") <- work @ pygame 2.0
+                    if w == w_w:            # does not work, better check window size
+                        pygame.mouse.set_visible(False)
+                    else:
+                        pygame.mouse.set_visible(True)
+
+            # if any mouse button is pressed
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                # if the left button is pressed
+                if event.button == 1:
+                    pass
+
+                # if the middle button is pressed
+                elif event.button == 2:
+                    pass
+
+                # if the right button is pressed
+                elif event.button == 3:
+                    pass
+
+                # if the wheel is turned forward
+                elif event.button == 4:
+                    pass
+
+                # if the wheel is turned back
+                elif event.button == 5:
+                    pass
+
+            # if any mouse button is released
+            if event.type == pygame.MOUSEBUTTONUP:
+                # if the left button is released
+                if event.button == 1:
+                    if set_debug and sm.active_state != "settings":
+                        if hud.shutdown_rect.collidepoint(event.pos):
                             hud.close_help()
+                            run = False
+                            shutdown = True
                             continue
+                        if hud.settings_rect.collidepoint(event.pos):
+                            hud.close_help()
+                            sm.activate("settings")
+                            continue
+                        if hud.help_rect.collidepoint(event.pos):
+                            hud.toggle_help()
+                            continue
+                        if hud.wlan_rect.collidepoint(event.pos):
+                            hud.show_wifi()
+                            continue
+                        if hud.help_open:
+                            if (hud.help_close_rect is not None and hud.help_close_rect.collidepoint(event.pos)) or (
+                                    hud.help_panel_rect is not None and not hud.help_panel_rect.collidepoint(event.pos)):
+                                hud.close_help()
+                                continue
 
-            # if the middle button is released
-            elif event.button == 2:
-                pass
+                # if the middle button is released
+                elif event.button == 2:
+                    pass
 
-            # if the right button is released
-            elif event.button == 3:
-                pass
+                # if the right button is released
+                elif event.button == 3:
+                    pass
 
-            # if the wheel stops turning forward
-            elif event.button == 4:
-                pass
+                # if the wheel stops turning forward
+                elif event.button == 4:
+                    pass
 
-            # if the wheel stops turning back
-            elif event.button == 5:
-                print (f"obj_areas: {object_areas}")
+                # if the wheel stops turning back
+                elif event.button == 5:
+                    print (f"obj_areas: {object_areas}")
 
-        # Keyboard quit
-        if event.type == KEYDOWN and event.key == K_ESCAPE and sm.active_state != "settings" and hud.help_open:
-            hud.close_help()
-            continue
-        if (event.type == pygame.QUIT) or (event.type == KEYDOWN and event.key == K_ESCAPE): # or (event.type==USEREVENT and event.button==18):
-            run = False  
-            
-        # Hardware button events
-        if ((sm.active_state == "show_pic" or sm.active_state == "qr_download") and event.type==USEREVENT and event.button==22):
-            sm.activate("main")    
-                          
-        if (sm.active_state == "show_pic" and netctl.check_connection() and event.type==USEREVENT and event.button==16):
-            sm.activate("upload")  
-                           
-        if (sm.active_state == "main") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
-            sm.activate("countdown")
-        
-        if (sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
-            sm.activate("countdown")
-            pygame.mouse.set_visible(False)
-     
-    #update background screen depending on state
-    try:
-        sm.update()
-    except JobTimeout as exc:
-        logger.error(f"STATE: Job timed out ({exc}); exiting for service restart")
-        sm.activate("error")
-        time.sleep(4)
-        run = False
-        restart = True
+            # Keyboard quit
+            if event.type == KEYDOWN and event.key == K_ESCAPE and sm.active_state != "settings" and hud.help_open:
+                hud.close_help()
+                continue
+            if (event.type == pygame.QUIT) or (event.type == KEYDOWN and event.key == K_ESCAPE): # or (event.type==USEREVENT and event.button==18):
+                run = False
 
-    # set/get framerate
-    time_passed = fpsClock.tick(FPS) / 1000.0
+            # Hardware button events
+            if ((sm.active_state == "show_pic" or sm.active_state == "qr_download") and event.type==USEREVENT and event.button==22):
+                sm.activate("main")
 
-    # display objects in list
-    for o in objects[:]:
-        status = o.update(time_passed, screen)
-        if status == False and o in objects:
-            # if animation has finished delete object from animation list
-            objects.remove(o)
-            
-    # show hud in debug mode
-    if sm.active_state != "settings" and (set_debug or sm.active_state == "init"):
-        hud.update()
-        
-    # refresh the complete screen so preview and countdown areas are always visible
-    pygame.display.update()
+            if (sm.active_state == "show_pic" and netctl.check_connection() and event.type==USEREVENT and event.button==16):
+                sm.activate("upload")
+
+            if (sm.active_state == "main") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
+                sm.activate("countdown")
+
+            if (sm.active_state == "init") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):
+                sm.activate("countdown")
+                pygame.mouse.set_visible(False)
+
+        #update background screen depending on state
+        try:
+            sm.update()
+        except JobTimeout as exc:
+            logger.error(f"STATE: Job timed out ({exc}); exiting for service restart")
+            sm.activate("error")
+            time.sleep(4)
+            run = False
+            restart = True
+
+        # set/get framerate
+        time_passed = fpsClock.tick(FPS) / 1000.0
+
+        # display objects in list
+        for o in objects[:]:
+            status = o.update(time_passed, screen)
+            if status == False and o in objects:
+                # if animation has finished delete object from animation list
+                objects.remove(o)
+
+        # show hud in debug mode
+        if sm.active_state != "settings" and (set_debug or sm.active_state == "init"):
+            hud.update()
+
+        # refresh the complete screen so preview and countdown areas are always visible
+        pygame.display.update()
+except Exception:
+    logger.exception("FATAL: Unhandled exception in main loop")
+    raise
     
             
 # exit

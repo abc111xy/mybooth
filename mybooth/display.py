@@ -279,7 +279,7 @@ class show(object):
             
         elif screentype == "main":
             self.picture = None
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 200, bold=True)
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 200)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             screen.blit(self.pic_arrow_down, ((w//2)-(130/2),h-150))
             text_main = font2.render("Foto  aufnehmen",1,(255,255,255))
@@ -382,20 +382,20 @@ class show(object):
             draw_text("Die  Bilder  sind  nur  einige  Tage  als  download  verfügbar  und  werden  dann  automatisch  gelöscht.","Amatic-Bold.ttf",50,(255,255,255),"center", h/100*57,screen)
 
         elif screentype == "error":
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120, bold=True)
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             text_main = font2.render("OOPS,  etwas  lief  schief",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
 
         elif screentype == "quit":
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120, bold=True)
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             text_main = font2.render("Beende  Programm,  bitte  warten...",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
             pygame.display.update() #needed, cause the main loop is quit
 
         elif screentype == "shutdown":
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120, bold=True)
+            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120)
             pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
             text_main = font2.render("Fahre  Fotobox  herunter,  bitte  warten  und  erst",1,(255,255,255))
             screen.blit(text_main, ((w-text_main.get_width())//2, ((h-text_main.get_height())/2)-100))
