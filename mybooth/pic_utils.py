@@ -15,18 +15,22 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
         logger.error("PROCESS: Error: Image file did not arrive from camera")
         return ""
 
-    # company logo
-    logo_path = str(BASE_DIR / "images" / config.get('image_logo', 'logo.jpg'))
-    with Image.open(logo_path) as logo_src:
-        logo = logo_src.convert("RGBA")
-    datas = logo.getdata()
-    newData = []
-    for item in datas:
-        if item[0] == 255 and item[1] == 255 and item[2] == 255:
-            newData.append((255, 255, 255, 10))
-        else:
-            newData.append(item)
-    logo.putdata(newData)
+    # company logo (optional: empty string means no logo)
+    logo_name = str(config.get('image_logo', 'logo.jpg') or '').strip()
+    logo = None
+    if logo_name and logo_name.lower() not in ('none', 'kein logo'):
+        logo_path = str(BASE_DIR / "images" / logo_name)
+        if os.path.isfile(logo_path):
+            with Image.open(logo_path) as logo_src:
+                logo = logo_src.convert("RGBA")
+            datas = logo.getdata()
+            newData = []
+            for item in datas:
+                if item[0] == 255 and item[1] == 255 and item[2] == 255:
+                    newData.append((255, 255, 255, 10))
+                else:
+                    newData.append(item)
+            logo.putdata(newData)
     
     # picture
     with Image.open(pic_file) as img_src:
@@ -42,7 +46,8 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
     background.paste(img, offset)
     
     # offset of logo on background 
-    background.paste(logo, (config.get('image_logo_x', 2000),config.get('image_logo_y', 1960)))
+    if logo is not None:
+        background.paste(logo, (config.get('image_logo_x', 2000), config.get('image_logo_y', 1960)))
     
     # add text
     draw = ImageDraw.Draw(background) 

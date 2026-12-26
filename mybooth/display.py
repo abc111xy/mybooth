@@ -135,14 +135,19 @@ class draw_hud(object):
         self.pic_wlan_disconnected = load_image("wlan_disconnected.png", 28, 28)
         self.pic_shutdown = load_image("shutdown.png", 26, 26)
         self.pic_settings = load_image("camera2.png", 26, 26)
+        self.pic_btn_left = load_image("arrow_down_left.png", 24, 24)
+        self.pic_btn_down = load_image("arrow_down.png", 24, 24)
+        self.pic_btn_right = load_image("arrow_down_right.png", 24, 24)
         self._fonts = {}
         self.shutdown_rect = pygame.Rect(10, 7, 38, 38)
         self.settings_rect = pygame.Rect(56, 7, 152, 38)
         self.help_rect = pygame.Rect(216, 7, 38, 38)
         self.usb_pill_rect = None
-        self.usb_rect = pygame.Rect(self.w - 134, 7, 38, 38)
-        self.cam_rect = pygame.Rect(self.w - 90, 7, 38, 38)
-        self.wlan_rect = pygame.Rect(self.w - 46, 7, 38, 38)
+        self.gpio_left_rect = pygame.Rect(self.w - 224, 7, 34, 38)
+        self.gpio_down_rect = pygame.Rect(self.w - 186, 7, 34, 38)
+        self.gpio_right_rect = pygame.Rect(self.w - 148, 7, 34, 38)
+        self.cam_rect = pygame.Rect(self.w - 92, 7, 38, 38)
+        self.wlan_rect = pygame.Rect(self.w - 48, 7, 38, 38)
         self.help_open = False
         self.help_panel_rect = None
         self.help_close_rect = None
@@ -162,8 +167,9 @@ class draw_hud(object):
             ('F', 'Vollbildmodus umschalten'),
             ('Esc', 'Beenden (Einstellungen / Hilfe / USB: schließen)'),
             ('Beliebige Taste', 'USB-Hinweis beim Start überspringen'),
-            ('Button 16 (GPIO)', 'Foto aufnehmen / QR-Download starten'),
-            ('Button 22 (GPIO)', "Zurück zu 'Foto aufnehmen'"),
+            ('Button 16 / ↓', 'Foto aufnehmen / QR-Download starten'),
+            ('Button 18 / →', 'Rechte Hardware-Taste simulieren'),
+            ('Button 22 / ←', "Zurück zu 'Foto aufnehmen'"),
             ('Mausrad', 'In Einstellungen scrollen'),
         )
         self._update_layout(self.w)
@@ -188,7 +194,9 @@ class draw_hud(object):
         self.help_rect = pygame.Rect(212, y, 38, 38)
         self.wlan_rect = pygame.Rect(width - 48, y, 38, 38)
         self.cam_rect = pygame.Rect(width - 92, y, 38, 38)
-        self.usb_rect = pygame.Rect(width - 136, y, 38, 38)
+        self.gpio_right_rect = pygame.Rect(width - 138, y, 34, 38)
+        self.gpio_down_rect = pygame.Rect(width - 176, y, 34, 38)
+        self.gpio_left_rect = pygame.Rect(width - 214, y, 34, 38)
 
     def _refresh_usb_info(self, force=False):
         now = time.monotonic()
@@ -481,7 +489,7 @@ class draw_hud(object):
         # Center status pills (FPS, STATE, Fotos, Kamera, USB)
         pill_y = (self.BAR_HEIGHT - 34) // 2
         cur_x = self.help_rect.right + 14
-        max_right = self.usb_rect.left - 12
+        max_right = self.gpio_left_rect.left - 12
 
         storage = self.camera.storage_info
         storage_text = "--/-- MB" if storage is None else f"{int(storage[0])}/{int(storage[1])} MB"
@@ -514,15 +522,16 @@ class draw_hud(object):
                     _draw_rounded_rect(self.s, self._ACCENT, pill_rect, 2, radius=8)
             cur_x = pill_rect.right + 8
 
-        # Right icon buttons
-        usb_active = self.usb_open or self.usb_rect.collidepoint(mouse_pos)
-        self._draw_button_bg(
-            self.s, self.usb_rect, usb_active,
-            base_color=self._BTN_BG, base_border=self._BTN_BORDER)
-        usb_state = self.pic_usb_disconnected if path_to_usb_drive() == "" else self.pic_usb_connected
-        self.s.blit(usb_state, (
-            self.usb_rect.x + (self.usb_rect.width - usb_state.get_width()) // 2,
-            self.usb_rect.y + (self.usb_rect.height - usb_state.get_height()) // 2))
+        # Right hardware-button simulators (Left=GPIO 22, Down=GPIO 16, Right=GPIO 18)
+        for rect, icon in (
+            (self.gpio_left_rect, self.pic_btn_left),
+            (self.gpio_down_rect, self.pic_btn_down),
+            (self.gpio_right_rect, self.pic_btn_right),
+        ):
+            self._draw_button_bg(
+                self.s, rect, rect.collidepoint(mouse_pos),
+                base_color=self._BTN_BG, base_border=self._BTN_BORDER)
+            self._blit_centered_icon(icon, rect)
 
         _draw_rounded_rect(self.s, self._PILL_BG, self.cam_rect, radius=8)
         _draw_rounded_rect(self.s, self._PILL_BORDER, self.cam_rect, 1, radius=8)

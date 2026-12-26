@@ -171,9 +171,17 @@ try:
                 if event.button == 1:
                     if (set_debug or sm.active_state == "init") and sm.active_state != "settings":
                         usb_clicked = (
-                            hud.usb_rect.collidepoint(event.pos) or
-                            (hud.usb_pill_rect is not None and hud.usb_pill_rect.collidepoint(event.pos))
+                            hud.usb_pill_rect is not None and hud.usb_pill_rect.collidepoint(event.pos)
                         )
+                        if hud.gpio_left_rect.collidepoint(event.pos):
+                            pygame.event.post(pygame.event.Event(pygame.USEREVENT, {"button": 22}))
+                            continue
+                        if hud.gpio_down_rect.collidepoint(event.pos):
+                            pygame.event.post(pygame.event.Event(pygame.USEREVENT, {"button": 16}))
+                            continue
+                        if hud.gpio_right_rect.collidepoint(event.pos):
+                            pygame.event.post(pygame.event.Event(pygame.USEREVENT, {"button": 18}))
+                            continue
                         if hud.shutdown_rect.collidepoint(event.pos):
                             hud.close_help()
                             hud.close_usb()

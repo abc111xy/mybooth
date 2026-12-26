@@ -293,7 +293,7 @@ class SettingsView:
         if key == 'image_text_font':
             return _list_files(FONT_DIR, FONT_EXTENSIONS)
         if key == 'image_logo':
-            return _list_files(IMAGE_DIR, LOGO_EXTENSIONS)
+            return [''] + _list_files(IMAGE_DIR, LOGO_EXTENSIONS)
         return []
 
     @staticmethod
@@ -733,20 +733,22 @@ class SettingsView:
                             max_width=max(20, value_rect.width - 46 - preview_w),
                         )
                     else:  # image_logo
-                        thumb = self._logo_thumb(value, 42, value_rect.height - 6)
+                        logo_label = shown if value else 'Kein Logo'
                         preview_w = 0
-                        if thumb is not None:
-                            tw, th = thumb.get_size()
-                            box_rect = pygame.Rect(preview_right - tw - 6,
-                                                   value_rect.y + (value_rect.height - th - 4) // 2,
-                                                   tw + 6, th + 4)
-                            _draw_rounded_rect(screen, (240, 240, 240), box_rect, radius=4)
-                            screen.blit(thumb, (box_rect.x + 3, box_rect.y + 2))
-                            preview_w = box_rect.width + 12
+                        if value:
+                            thumb = self._logo_thumb(value, 42, value_rect.height - 6)
+                            if thumb is not None:
+                                tw, th = thumb.get_size()
+                                box_rect = pygame.Rect(preview_right - tw - 6,
+                                                       value_rect.y + (value_rect.height - th - 4) // 2,
+                                                       tw + 6, th + 4)
+                                _draw_rounded_rect(screen, (240, 240, 240), box_rect, radius=4)
+                                screen.blit(thumb, (box_rect.x + 3, box_rect.y + 2))
+                                preview_w = box_rect.width + 12
                         self._text(
-                            screen, shown, value_x + 8,
+                            screen, logo_label, value_x + 8,
                             row_y + (row_height - font_size) // 2 + 2,
-                            font_size, val_color,
+                            font_size, val_color if value else GREY,
                             max_width=max(20, value_rect.width - 46 - preview_w),
                         )
                     self._draw_dropdown_arrow(screen, arrow_cx, arrow_cy,
@@ -870,19 +872,23 @@ class SettingsView:
                         max_width=max(40, opt_rect.width - 24 - preview_w),
                     )
                 else:  # image_logo
-                    thumb = self._logo_thumb(option, 42, opt_rect.height - 8)
                     text_x = opt_rect.x + 10
-                    if thumb is not None:
-                        tw, th = thumb.get_size()
-                        box_rect = pygame.Rect(text_x, opt_rect.y + (opt_rect.height - th - 4) // 2,
-                                               tw + 6, th + 4)
-                        _draw_rounded_rect(screen, (240, 240, 240), box_rect, radius=4)
-                        screen.blit(thumb, (box_rect.x + 3, box_rect.y + 2))
-                        text_x = box_rect.right + 12
+                    if option:
+                        thumb = self._logo_thumb(option, 42, opt_rect.height - 8)
+                        if thumb is not None:
+                            tw, th = thumb.get_size()
+                            box_rect = pygame.Rect(text_x, opt_rect.y + (opt_rect.height - th - 4) // 2,
+                                                   tw + 6, th + 4)
+                            _draw_rounded_rect(screen, (240, 240, 240), box_rect, radius=4)
+                            screen.blit(thumb, (box_rect.x + 3, box_rect.y + 2))
+                            text_x = box_rect.right + 12
+                        opt_label = option
+                    else:
+                        opt_label = 'Kein Logo'
                     self._text(
-                        screen, option, text_x,
+                        screen, opt_label, text_x,
                         opt_rect.y + (opt_rect.height - 20) // 2,
-                        20, ACCENT if is_selected else WHITE,
+                        20, ACCENT if is_selected else (WHITE if option else GREY),
                         max_width=max(40, opt_rect.right - text_x - 10),
                     )
 
