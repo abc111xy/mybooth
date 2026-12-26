@@ -6,7 +6,6 @@ import pygame
 from pygame.locals import*
 from PIL import Image
 from mybooth.utils import net_ctl, path_to_usb_drive, get_wifi_ssid, get_usb_drive_info
-from mybooth.camera import cam_ctl
 from mybooth.settings import SettingsView, format_bytes
 
 
@@ -185,6 +184,20 @@ class draw_hud(object):
     def close_usb(self):
         self.usb_open = False
 
+    def _sys_font(self, size):
+        if size not in self._sys_fonts:
+            self._sys_fonts[size] = pygame.font.SysFont("", size)
+        return self._sys_fonts[size]
+
+    def _sync_width(self):
+        current_w, _ = _surface_size(self.screen)
+        if current_w > 0 and current_w != self.w:
+            self.w = current_w
+            self.s = pygame.Surface((self.w, self.BAR_HEIGHT)).convert_alpha()
+            self.usb_rect = pygame.Rect(self.w - 146, 8, 40, 40)
+            self.cam_rect = pygame.Rect(self.w - 98, 8, 40, 40)
+            self.wlan_rect = pygame.Rect(self.w - 50, 8, 40, 40)
+
     def _draw_popup_frame(self, title, panel_w, panel_h, mouse_pos):
         w, h = _surface_size(self.screen)
         panel_w = min(panel_w, max(260, w - 32))
@@ -343,7 +356,21 @@ class draw_hud(object):
             parts.append((f"{format_bytes(used)}/{format_bytes(total)}", self._TEXT))
         return parts
 
+    def _draw_info_card(self, rect, label, value, value_color=(242, 245, 250)):
+        pygame.draw.rect(self.s, (38, 42, 52), rect)
+        pygame.draw.rect(self.s, (62, 68, 82), rect, 1)
+        label_surf = self._sys_font(17).render(label, 1, (152, 164, 184))
+        value_surf = self._sys_font(23).render(value, 1, value_color)
+        self.s.blit(label_surf, (rect.x + 10, rect.y + 5))
+        self.s.blit(value_surf, (rect.x + 10, rect.y + 21))
+
+    def _blit_centered_icon(self, icon, rect):
+        self.s.blit(icon, (
+            rect.x + (rect.width - icon.get_width()) // 2,
+            rect.y + (rect.height - icon.get_height()) // 2))
+
     def update(self):
+        self._sync_width()
         mouse_pos = pygame.mouse.get_pos()
         w, _ = _surface_size(self.screen)
         if w != self.w or self.s.get_width() != w:

@@ -5,6 +5,7 @@ import time
 import pygame
 from PIL import Image
 
+from mybooth.display import countdown_layout
 from mybooth.worker import CameraWorker
 
 try:
@@ -273,8 +274,20 @@ class cam_ctl(object):
                 self.image = pygame.image.fromstring(*self._preview_data)
                 img_width, img_height = self.image.get_size()
                 screen_width, screen_height = screen.get_size()
-                self.rect = pygame.Rect(((screen_width - img_width) / 2, 20),
-                                        (img_width, img_height))
+                preview_rect = countdown_layout(screen_width, screen_height)['preview_rect']
+                if img_width > 0 and img_height > 0:
+                    fit_scale = min(preview_rect.width / img_width,
+                                    preview_rect.height / img_height)
+                    draw_w = max(1, int(img_width * fit_scale))
+                    draw_h = max(1, int(img_height * fit_scale))
+                    if (draw_w, draw_h) != (img_width, img_height):
+                        self.image = pygame.transform.scale(self.image, (draw_w, draw_h))
+                else:
+                    draw_w, draw_h = img_width, img_height
+                self.rect = pygame.Rect(
+                    (preview_rect.x + (preview_rect.width - draw_w) // 2,
+                     preview_rect.y + (preview_rect.height - draw_h) // 2),
+                    (draw_w, draw_h))
                 screen.blit(self.image, self.rect)
             except Exception as exc:
                 self.logger.warning(f'CAM: Could not display preview: {exc}')

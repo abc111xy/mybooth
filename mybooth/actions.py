@@ -3,7 +3,7 @@ import pygame.gfxdraw
 from pygame.locals import*
 import time
 import os, random, math
-from mybooth.display import FONT_DIR, draw_text
+from mybooth.display import FONT_DIR, countdown_layout, draw_text
 
 
 def load_sliced_sprites(w, h, filename):

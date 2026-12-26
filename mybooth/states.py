@@ -7,7 +7,7 @@ import time
 import pygame
 
 from mybooth.actions import Countdown
-from mybooth.display import draw_text, show
+from mybooth.display import countdown_layout, draw_text, show
 from mybooth.ftp_server import delete_all_images, ftp_server_info
 from mybooth.pic_utils import process_pic, write_exif
 from mybooth.qr_upload import ftp_upload, gen_hash_filename, generate_qr_code
