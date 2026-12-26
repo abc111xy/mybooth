@@ -117,6 +117,41 @@ KEY_LABELS = {
     'ftp_download_base_url': 'Download-Basis-URL',
 }
 
+KEY_HELP = {
+    'debug_mode': 'Zeigt oben die Debug-Titelzeile mit FPS, Status, Kamera- und USB-Infos sowie den Mauszeiger.',
+    'start_fullscreen': 'Startet die Fotobox direkt im Vollbildmodus statt im Fenster.',
+    'demo_mode': 'Nutzt eine Demo-Kamera ohne physische Kamera/USB und deaktiviert FTP-Uploads.',
+    'wait_seconds_before_capture': 'Dauer des Countdowns in Sekunden vor dem Auslösen der Kamera.',
+    'pic_save_filename_as_nr': 'Speichert Fotos mit fortlaufender Nummer (z. B. Prinsenhof-1.jpg) statt Uhrzeit.',
+    'show_picture_index': 'Blendet die aktuelle Bildnummer unten rechts in der Foto-Vorschau ein.',
+    'path_to_pics': 'Lokaler Ordner (relativ zum Benutzerverzeichnis) für Roh- und fertige Fotos.',
+    'net_check_url': 'Adresse, die regelmäßig angefragt wird, um die Internetverbindung zu prüfen.',
+    'net_check_timeout': 'Maximale Wartezeit in Sekunden pro Internet-Verbindungsprüfung.',
+    'job_timeout': 'Max. Wartezeit in Sekunden für Aufgaben ohne eigenes Timeout (z. B. Foto-Aufnahme & Bildverarbeitung). Bei Überschreitung zeigt die App einen Fehler und startet neu.',
+    'image_logo': 'Bilddatei aus dem Ordner images/, die als Logo auf das fertige Foto gelegt wird.',
+    'image_logo_x': 'Horizontaler Abstand (Pixel von links) für das Logo auf dem fertigen Foto.',
+    'image_logo_y': 'Vertikaler Abstand (Pixel von oben) für das Logo auf dem fertigen Foto.',
+    'image_text': 'Freitext, der zusätzlich auf jedes fertige Foto gedruckt wird.',
+    'image_text_font': 'Schriftart (.ttf/.otf aus dem Ordner fonts/) für den Overlay-Text.',
+    'image_text_font_size': 'Schriftgröße in Pixeln für den Overlay-Text.',
+    'image_text_color': 'Textfarbe als JSON-Liste [Rot, Grün, Blau, Alpha] mit Werten von 0 bis 255.',
+    'image_text_x': 'Horizontaler Abstand (Pixel von links) für den Overlay-Text.',
+    'image_text_y': 'Vertikaler Abstand (Pixel von oben) für den Overlay-Text.',
+    'focus_enabled': 'Löst vor dem Foto den Autofokus der Kamera aus.',
+    'preview_fps': 'Gewünschte Bildrate der Live-Vorschau während des Countdowns.',
+    'focus_timeout': 'Maximale Wartezeit in Sekunden für das Fokussieren und Starten der Vorschau.',
+    'ftp_server': 'Hostname oder IP-Adresse des FTP-Servers für den QR-Code-Download.',
+    'ftp_user': 'Benutzername für die Anmeldung am FTP-Server.',
+    'ftp_pwd': 'Passwort für die Anmeldung am FTP-Server.',
+    'ftp_retention_enabled': 'Löscht beim Start automatisch alte hochgeladene Bilder vom FTP-Server.',
+    'ftp_retention_days': 'Alter in Tagen, ab dem Bilder beim Start vom FTP-Server gelöscht werden.',
+    'ftp_timeout': 'Maximale Wartezeit in Sekunden für einzelne FTP-Verbindungen und Übertragungen.',
+    'startup_cleanup_timeout': 'Maximale Wartezeit in Sekunden für das Aufräumen alter Server-Bilder beim Start.',
+    'upload_timeout': 'Maximale Wartezeit in Sekunden für den Upload eines einzelnen Fotos per FTP.',
+    'ftp_upload_path': 'Unterverzeichnis auf dem FTP-Server für die hochgeladenen Bilder (leer = Stammverzeichnis).',
+    'ftp_download_base_url': 'Basis-URL für den Download-Link im QR-Code.',
+}
+
 DROPDOWN_KEYS = frozenset({'image_text_font', 'image_logo'})
 
 _KNOWN_KEYS = frozenset(k for keys in CATEGORY_KEYS.values() for k in keys)
@@ -450,6 +485,47 @@ class SettingsView:
                 pts = [(cx, cy + 4), (cx - 5, cy - 4), (cx + 5, cy - 4)]
             pygame.draw.polygon(screen, fg, pts)
 
+    def _draw_tooltip(self, screen, width, height, text, anchor_rect):
+        font = self._font(19)
+        max_text_w = min(380, max(180, width - 60))
+        words = str(text).split()
+        lines = []
+        current = ''
+        for word in words:
+            candidate = word if not current else current + ' ' + word
+            if font.size(candidate)[0] <= max_text_w:
+                current = candidate
+            else:
+                if current:
+                    lines.append(current)
+                current = word
+        if current:
+            lines.append(current)
+        if not lines:
+            return
+
+        line_h = font.get_linesize() + 2
+        pad_x = 12
+        pad_y = 9
+        box_w = max(font.size(line)[0] for line in lines) + pad_x * 2
+        box_h = len(lines) * line_h + pad_y * 2
+
+        box_x = anchor_rect.right + 10
+        if box_x + box_w > width - 16:
+            box_x = max(16, anchor_rect.left - box_w - 10)
+        box_y = anchor_rect.centery - box_h // 2
+        box_y = max(16, min(height - box_h - 16, box_y))
+
+        box_rect = pygame.Rect(box_x, box_y, box_w, box_h)
+        _draw_rounded_rect(screen, (8, 10, 14), box_rect.move(0, 3), radius=8)
+        _draw_rounded_rect(screen, (22, 25, 32), box_rect, radius=8)
+        _draw_rounded_rect(screen, ACCENT, box_rect, 1, radius=8)
+
+        ty = box_y + pad_y
+        for line in lines:
+            screen.blit(font.render(line, True, WHITE), (box_x + pad_x, ty))
+            ty += line_h
+
     def _draw_settings_rows(self, screen, x, y, width, height):
         keys = self._keys_for_category(self.active_category)
         self.rows = []
@@ -478,6 +554,9 @@ class SettingsView:
         prev_clip = screen.get_clip() if hasattr(screen, 'get_clip') and hasattr(screen, 'set_clip') else None
         if hasattr(screen, 'set_clip'):
             screen.set_clip(pygame.Rect(x, y, list_width, available))
+
+        hovered_help = None
+        mouse_pos = pygame.mouse.get_pos()
 
         try:
             for index, key in enumerate(keys):
@@ -511,12 +590,31 @@ class SettingsView:
                 _draw_rounded_rect(screen, ACCENT if (is_editing or is_dropdown_open) else BORDER, row_rect,
                                    2 if (is_editing or is_dropdown_open) else 1, radius=8)
 
+                help_text = KEY_HELP.get(key)
+                label_max_w = key_width - (48 if help_text else 20)
                 label_text = self._label_for(key)
                 self._text(
                     screen, label_text, x + 14,
                     row_y + (row_height - font_size) // 2 + 2,
-                    font_size, WHITE, max_width=key_width - 20,
+                    font_size, WHITE, max_width=label_max_w,
                 )
+                if help_text:
+                    help_rect = pygame.Rect(x + key_width - 28,
+                                            row_y + (row_height - 22) // 2,
+                                            22, 22)
+                    help_hovered = help_rect.collidepoint(mouse_pos)
+                    _draw_rounded_rect(
+                        screen, (68, 76, 94) if help_hovered else (46, 52, 64),
+                        help_rect, radius=11)
+                    _draw_rounded_rect(
+                        screen, ACCENT if help_hovered else BORDER,
+                        help_rect, 1, radius=11)
+                    q_surf = self._font(18).render('?', True, ACCENT if help_hovered else GREY)
+                    screen.blit(q_surf, (
+                        help_rect.x + (help_rect.width - q_surf.get_width()) // 2,
+                        help_rect.y + (help_rect.height - q_surf.get_height()) // 2))
+                    if help_hovered:
+                        hovered_help = (help_text, help_rect.copy())
 
                 if is_editing:
                     shown = self.edit_text + '_'
@@ -650,6 +748,8 @@ class SettingsView:
 
         if has_scrollbar:
             self._draw_scrollbar(screen, x, y, width, available, total_height)
+
+        return hovered_help
 
     def _draw_dropdown(self, screen, width, height, mouse_pos):
         if self.dropdown_key is None or self.dropdown_anchor_rect is None:
@@ -815,10 +915,12 @@ class SettingsView:
             self._refresh_rect = None
             self._delete_rect = None
 
-        self._draw_settings_rows(screen, right_x, rows_y, right_w, rows_h)
+        hovered_help = self._draw_settings_rows(screen, right_x, rows_y, right_w, rows_h)
 
         if self.dropdown_key is not None:
             self._draw_dropdown(screen, width, height, mouse_pos)
+        elif hovered_help is not None and not self.confirm_delete:
+            self._draw_tooltip(screen, width, height, hovered_help[0], hovered_help[1])
 
         if self.confirm_delete:
             self._draw_confirmation(screen, width, height)
@@ -1005,6 +1107,8 @@ class SettingsView:
                     0, min(self._dropdown_max_scroll, self.dropdown_scroll - event.y * 36))
                 return True
             self.scroll = max(0, min(self._max_scroll, self.scroll - event.y * 40))
+            return True
+        if event.type == getattr(pygame, 'MOUSEMOTION', -1):
             return True
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             if self.dropdown_key is not None:
