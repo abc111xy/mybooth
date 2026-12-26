@@ -79,7 +79,8 @@ class SpriteAnimation(pygame.sprite.Sprite):
 class Countdown(object):
     _SUPERSAMPLE = 2
 
-    def __init__(self, countdown_time, text_size, pos_w, pos_h, fps, screen):
+    def __init__(self, countdown_time, text_size, pos_w, pos_h, fps, screen,
+                 preview_rect=None):
         pygame.sprite.Sprite.__init__(self)
         self.act_frame = 0
         self.frames = []
@@ -98,12 +99,22 @@ class Countdown(object):
         self.finished = False
 
         screen_w, screen_h = screen.get_size()
-        layout = countdown_layout(screen_w, screen_h)
-        self._outer_radius = layout['outer_radius']
-        self._inner_radius = layout['inner_radius']
-        self._center_x = layout['center_x']
-        self._center_y = layout['center_y']
-        self._font = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), layout['font_size'])
+        margin = max(8, int(min(screen_w, screen_h) * 0.02))
+        if preview_rect is not None:
+            area_top = preview_rect.bottom + margin
+        else:
+            area_top = int(screen_h * 0.63) + margin
+        area_h = max(60, screen_h - area_top - margin)
+
+        self._outer_radius = max(36, min(140, int(min(screen_w * 0.12, area_h * 0.48))))
+        self._inner_radius = max(30, self._outer_radius - max(4, int(self._outer_radius * 0.05)))
+        self._center_x = screen_w // 2
+        self._center_y = max(
+            self._outer_radius + margin,
+            min(screen_h - self._outer_radius - margin, area_top + area_h // 2),
+        )
+        font_size = max(48, int(self._outer_radius * 1.75))
+        self._font = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), font_size)
         self._digit_surfaces = {
             label: self._font.render(label, True, (0, 0, 0))
             for label in self.frames
@@ -114,7 +125,7 @@ class Countdown(object):
         self._hi_wedge_surface = self._make_alpha_surface(wedge_hi_size, wedge_hi_size)
         self.image = self._digit_surfaces[self.frames[self.act_frame]]
         self.rect = self.image.get_rect()
-        self.rect.topleft = (pos_w, pos_h)
+        self.rect.center = (self._center_x, self._center_y)
 
         if len(self.frames) > 1:
             self._draw_clock(screen, 0.0)

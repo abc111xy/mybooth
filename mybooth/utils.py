@@ -57,14 +57,18 @@ def path_to_usb_drive():
     return ""
 
 
+IMAGE_EXTENSIONS = frozenset({'.jpg', '.jpeg', '.png', '.bmp', '.webp', '.gif', '.tif', '.tiff'})
+
+
 def get_usb_drive_info():
-    """Return connection, file count, and storage usage for the active USB drive."""
+    """Return connection, image/file count, and storage usage for the active USB drive."""
     usb_path = path_to_usb_drive()
     info = {
         'connected': False,
         'path': usb_path,
         'name': '',
         'file_count': 0,
+        'image_count': 0,
         'total_bytes': None,
         'used_bytes': None,
         'free_bytes': None,
@@ -88,9 +92,14 @@ def get_usb_drive_info():
 
     try:
         file_count = 0
+        image_count = 0
         for _, _, filenames in os.walk(clean_path):
             file_count += len(filenames)
+            for fname in filenames:
+                if os.path.splitext(fname)[1].lower() in IMAGE_EXTENSIONS:
+                    image_count += 1
         info['file_count'] = file_count
+        info['image_count'] = image_count
     except OSError as exc:
         if not info['error']:
             info['error'] = str(exc)
