@@ -55,6 +55,40 @@ def _make_font(fontfile, size):
     return pygame.font.Font(str(FONT_DIR / fontfile), size)
 
 
+def layout_scale(w, h):
+    return min(max(1, w) / 1440.0, max(1, h) / 900.0)
+
+
+def countdown_layout(w, h):
+    """Return resolution-dependent preview rect and countdown circle geometry."""
+    scale = layout_scale(w, h)
+    margin_x = max(20, int(w * 0.03))
+    top_y = max(12, int(h * 0.02))
+    bottom_margin = max(12, int(h * 0.02))
+    preview_h = max(120, int(h * 0.60))
+    preview_w = min(max(200, w - 2 * margin_x), int(preview_h * 1.5))
+    preview_rect = pygame.Rect((w - preview_w) // 2, top_y, preview_w, preview_h)
+
+    gap = max(10, int(h * 0.02))
+    bottom_top = preview_rect.y + preview_rect.height + gap
+    avail_h = max(80, h - bottom_top - bottom_margin)
+    outer_radius = max(44, min(int(126 * scale), int((avail_h - 8) / 2), int(w * 0.14)))
+    inner_radius = max(36, int(outer_radius * (120.0 / 126.0)))
+    center_y = bottom_top + avail_h // 2
+    font_size = max(44, int(outer_radius * (220.0 / 126.0)))
+    return {
+        'scale': scale,
+        'preview_rect': preview_rect,
+        'center_x': w // 2,
+        'center_y': center_y,
+        'outer_radius': outer_radius,
+        'inner_radius': inner_radius,
+        'font_size': font_size,
+        'bottom_top': bottom_top,
+        'avail_h': avail_h,
+    }
+
+
 def draw_text(text, fontfile, size, color, position_x, position_y, on_surface):
     '''Draw text on surface
     '''
@@ -534,17 +568,7 @@ class show(object):
         screen.blit(bg, (0, 0))
 
     def countdown_preview_rect(self, w, h):
-        scale = self._scale_factor(w, h)
-        top = max(8, int(h * 0.03))
-        max_h = max(120, int(h * 0.60))
-        max_w = max(160, int(w * 0.68))
-        preview_w = min(max_w, int(max_h * 1.5))
-        preview_h = int(preview_w / 1.5)
-        if preview_h > max_h:
-            preview_h = max_h
-            preview_w = int(preview_h * 1.5)
-        x = (w - preview_w) // 2
-        return pygame.Rect(x, top, max(1, preview_w), max(1, preview_h))
+        return countdown_layout(w, h)['preview_rect']
 
     def screen(self, screen, screentype, picture=None, *args):
         w, h = _surface_size(screen)
