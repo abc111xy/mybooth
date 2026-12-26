@@ -6,7 +6,6 @@ import pygame
 from pygame.locals import*
 from PIL import Image
 from mybooth.utils import net_ctl, path_to_usb_drive, get_wifi_ssid, get_usb_drive_info
-from mybooth.camera import cam_ctl
 from mybooth.settings import SettingsView, format_bytes
 
 
@@ -34,10 +33,54 @@ def blit_image(filename, surface, pos_x, pos_y, w=0, h=0):
     return pygame.Rect(pos_x, pos_y,image.get_width(),image.get_height())
     
     
+def _surface_size(surface):
+    try:
+        return surface.get_size()
+    except AttributeError:
+        info = pygame.display.Info()
+        w = surface.get_width() if hasattr(surface, 'get_width') else info.current_w
+        h = surface.get_height() if hasattr(surface, 'get_height') else info.current_h
+        return w, h
+
+
+def layout_scale(w, h):
+    return min(max(1, w) / 1440.0, max(1, h) / 900.0)
+
+
+def countdown_layout(w, h):
+    """Return resolution-dependent preview rect and countdown circle geometry."""
+    scale = layout_scale(w, h)
+    margin_x = max(20, int(w * 0.03))
+    top_y = max(12, int(h * 0.02))
+    bottom_margin = max(12, int(h * 0.02))
+    preview_h = max(120, int(h * 0.60))
+    preview_w = min(max(200, w - 2 * margin_x), int(preview_h * 1.5))
+    preview_rect = pygame.Rect((w - preview_w) // 2, top_y, preview_w, preview_h)
+
+    gap = max(10, int(h * 0.02))
+    bottom_top = preview_rect.y + preview_rect.height + gap
+    avail_h = max(80, h - bottom_top - bottom_margin)
+    outer_radius = max(44, min(int(126 * scale), int((avail_h - 8) / 2), int(w * 0.14)))
+    inner_radius = max(36, int(outer_radius * (120.0 / 126.0)))
+    center_y = bottom_top + avail_h // 2
+    font_size = max(44, int(outer_radius * (220.0 / 126.0)))
+    return {
+        'scale': scale,
+        'preview_rect': preview_rect,
+        'center_x': w // 2,
+        'center_y': center_y,
+        'outer_radius': outer_radius,
+        'inner_radius': inner_radius,
+        'font_size': font_size,
+        'bottom_top': bottom_top,
+        'avail_h': avail_h,
+    }
+
+
 def draw_text(text, fontfile, size, color, position_x, position_y, on_surface):
     '''Draw text on surface
     '''
-    w = pygame.display.Info().current_w
+    w = on_surface.get_width() if hasattr(on_surface, 'get_width') else pygame.display.Info().current_w
     if fontfile == "":
         font_art = pygame.font.SysFont("", size)
     else:
@@ -55,27 +98,31 @@ def draw_text(text, fontfile, size, color, position_x, position_y, on_surface):
 
 
 class draw_hud(object):
+    BAR_HEIGHT = 56
+
     def __init__(self,screen, fpsClock, State_Machine, net, camera, object_areas):
         self.screen = screen
         self.s = None
         self.fpsClock = fpsClock
-        self.w = pygame.display.Info().current_w
-        self.s = pygame.Surface((self.w,50)).convert_alpha()
+        self.w, _ = _surface_size(screen)
+        self.s = pygame.Surface((self.w, self.BAR_HEIGHT)).convert_alpha()
         self.State_Machine = State_Machine
         self.net = net
         self.camera = camera
         self.object_areas = object_areas
-        self.pic_camera = load_image("camera.png", 40, 40)
-        self.pic_camera_search = load_image("camera_search.png", 40, 40)
-        self.pic_usb_connected = load_image("usb_connected.png", 40, 40)
-        self.pic_usb_disconnected = load_image("usb_disconnected.png", 40, 40)
-        self.pic_shutdown = load_image("shutdown.png", 40, 40)
-        self.pic_settings = load_image("camera2.png", 40, 40)
-        self.shutdown_rect = pygame.Rect(10, 5, 40, 40)
-        self.settings_rect = pygame.Rect(60, 5, 190, 40)
-        self.help_rect = pygame.Rect(258, 5, 40, 40)
-        self.usb_rect = pygame.Rect(self.w - 165, 5, 40, 40)
-        self.wlan_rect = pygame.Rect(self.w - 55, 5, 40, 40)
+        self._sys_fonts = {}
+        self.pic_camera = load_image("camera.png", 30, 30)
+        self.pic_camera_search = load_image("camera_search.png", 30, 30)
+        self.pic_usb_connected = load_image("usb_connected.png", 30, 30)
+        self.pic_usb_disconnected = load_image("usb_disconnected.png", 30, 30)
+        self.pic_shutdown = load_image("shutdown.png", 30, 30)
+        self.pic_settings = load_image("camera2.png", 28, 28)
+        self.shutdown_rect = pygame.Rect(10, 8, 40, 40)
+        self.settings_rect = pygame.Rect(58, 8, 178, 40)
+        self.help_rect = pygame.Rect(244, 8, 40, 40)
+        self.usb_rect = pygame.Rect(self.w - 146, 8, 40, 40)
+        self.cam_rect = pygame.Rect(self.w - 98, 8, 40, 40)
+        self.wlan_rect = pygame.Rect(self.w - 50, 8, 40, 40)
         self.help_open = False
         self.help_panel_rect = None
         self.help_close_rect = None
@@ -120,10 +167,24 @@ class draw_hud(object):
     def close_usb(self):
         self.usb_open = False
 
+    def _sys_font(self, size):
+        if size not in self._sys_fonts:
+            self._sys_fonts[size] = pygame.font.SysFont("", size)
+        return self._sys_fonts[size]
+
+    def _sync_width(self):
+        current_w, _ = _surface_size(self.screen)
+        if current_w > 0 and current_w != self.w:
+            self.w = current_w
+            self.s = pygame.Surface((self.w, self.BAR_HEIGHT)).convert_alpha()
+            self.usb_rect = pygame.Rect(self.w - 146, 8, 40, 40)
+            self.cam_rect = pygame.Rect(self.w - 98, 8, 40, 40)
+            self.wlan_rect = pygame.Rect(self.w - 50, 8, 40, 40)
+
     def _draw_popup_frame(self, title, panel_w, panel_h, mouse_pos):
-        h = pygame.display.Info().current_h
+        _, h = _surface_size(self.screen)
         panel_x = (self.w - panel_w) // 2
-        panel_y = min(65, max(55, (h - panel_h) // 2))
+        panel_y = min(self.BAR_HEIGHT + 12, max(self.BAR_HEIGHT + 6, (h - panel_h) // 2))
         panel_rect = pygame.Rect(panel_x, panel_y, panel_w, panel_h)
         pygame.draw.rect(self.screen, (28, 28, 32), panel_rect)
         pygame.draw.rect(self.screen, (254, 245, 223), panel_rect, 2)
@@ -229,59 +290,117 @@ class draw_hud(object):
                                  pygame.Rect(bar_rect.x, bar_rect.y, fill_w, bar_rect.height))
             pygame.draw.rect(self.screen, (160, 160, 170), bar_rect, 1)
 
+    def _draw_info_card(self, rect, label, value, value_color=(242, 245, 250)):
+        pygame.draw.rect(self.s, (38, 42, 52), rect)
+        pygame.draw.rect(self.s, (62, 68, 82), rect, 1)
+        label_surf = self._sys_font(17).render(label, 1, (152, 164, 184))
+        value_surf = self._sys_font(23).render(value, 1, value_color)
+        self.s.blit(label_surf, (rect.x + 10, rect.y + 5))
+        self.s.blit(value_surf, (rect.x + 10, rect.y + 21))
+
+    def _blit_centered_icon(self, icon, rect):
+        self.s.blit(icon, (
+            rect.x + (rect.width - icon.get_width()) // 2,
+            rect.y + (rect.height - icon.get_height()) // 2))
+
     def update(self):
+        self._sync_width()
         mouse_pos = pygame.mouse.get_pos()
-        self.s.fill((254,245,223)) #,125))
-        draw_text(str(int(self.fpsClock.get_fps())) + " fps","", 28, (0,0,0), 312, 5, self.s)
-        draw_text("STATE: " + str(self.State_Machine.active_state),"", 24, (0,0,0), 312, 30, self.s)
-        draw_text(f"Mouse x: {mouse_pos[0]}","", 26, (0,0,0), 472, 5, self.s)
-        draw_text(f"Mouse y: {mouse_pos[1]}","", 26, (0,0,0), 472, 30, self.s)
-        draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 26, (0,0,0), 625, 12, self.s)
-        draw_text("Cam Mem Free/Capacity:", "", 24, (0, 0, 0), 815, 5, self.s)
-        storage = self.camera.storage_info
-        if storage is None:
-            storage_text = "--/-- MB"
-        else:
-            storage_text = f"{int(storage[0])}/{int(storage[1])} MB"
-        draw_text(storage_text, "", 24, (0, 0, 0), 915, 30, self.s)
-        # network state
-        self._draw_button_bg(self.s, self.wlan_rect, self.wlan_rect.collidepoint(mouse_pos))
-        if self.net.check_connection():
-            self.object_areas.append(blit_image("wlan_connected.png", self.s, self.w-55, 5, 40, 40)) 
-        else:
-            self.object_areas.append(blit_image("wlan_disconnected.png", self.s, self.w-55, 5, 40, 40))    
-        camera_state = self.pic_camera 
-        self.s.blit(camera_state, (self.w-110, 5))
-        usb_active = self.usb_open or self.usb_rect.collidepoint(mouse_pos)
-        self._draw_button_bg(self.s, self.usb_rect, usb_active)
-        if path_to_usb_drive() == "":
-            usb_state = self.pic_usb_disconnected  
-        else:
-            usb_state = self.pic_usb_connected  
-        self.s.blit(usb_state, (self.w-165, 5))
+
+        # Header bar background and bottom accent line
+        self.s.fill((26, 29, 36))
+        pygame.draw.line(self.s, (72, 78, 92), (0, self.BAR_HEIGHT - 2),
+                         (self.w, self.BAR_HEIGHT - 2), 2)
+
+        # Left action buttons
         self._draw_button_bg(
             self.s, self.shutdown_rect, self.shutdown_rect.collidepoint(mouse_pos),
+            base_color=(48, 52, 64), base_border=(78, 84, 100),
             hover_color=(255, 215, 200), hover_border=(255, 80, 50))
-        self.s.blit(self.pic_shutdown, (10, 5))
+        self._blit_centered_icon(self.pic_shutdown, self.shutdown_rect)
+
+        settings_hovered = self.settings_rect.collidepoint(mouse_pos)
         self._draw_button_bg(
-            self.s, self.settings_rect, self.settings_rect.collidepoint(mouse_pos),
-            base_color=(220, 210, 190), base_border=(170, 160, 140))
-        self.s.blit(self.pic_settings, (60, 5))
-        draw_text("Einstellungen", "", 22, (0, 0, 0), 108, 12, self.s)
+            self.s, self.settings_rect, settings_hovered,
+            base_color=(48, 52, 64), base_border=(78, 84, 100))
+        self.s.blit(self.pic_settings, (self.settings_rect.x + 10,
+                                        self.settings_rect.y + (self.settings_rect.height - self.pic_settings.get_height()) // 2))
+        settings_color = (20, 22, 26) if settings_hovered else (240, 244, 250)
+        settings_surf = self._sys_font(22).render("Einstellungen", 1, settings_color)
+        self.s.blit(settings_surf, (
+            self.settings_rect.x + 46,
+            self.settings_rect.y + (self.settings_rect.height - settings_surf.get_height()) // 2))
+
         help_active = self.help_open or self.help_rect.collidepoint(mouse_pos)
         self._draw_button_bg(
             self.s, self.help_rect, help_active,
-            base_color=(220, 210, 190), base_border=(170, 160, 140))
-        help_font = pygame.font.SysFont("", 32)
-        help_surf = help_font.render("?", 1, (0, 0, 0))
+            base_color=(48, 52, 64), base_border=(78, 84, 100))
+        help_color = (20, 22, 26) if help_active else (255, 220, 120)
+        help_surf = self._sys_font(30).render("?", 1, help_color)
         self.s.blit(help_surf, (
             self.help_rect.x + (self.help_rect.width - help_surf.get_width()) // 2,
             self.help_rect.y + (self.help_rect.height - help_surf.get_height()) // 2))
-        #self.s.convert_alpha()
-        self.screen.blit(self.s, (0,0))    # (0,0) are the top-left coordinates
+
+        # Separators around middle info area
+        left_end = self.help_rect.x + self.help_rect.width + 12
+        right_start = self.usb_rect.x - 12
+        pygame.draw.line(self.s, (65, 70, 84), (left_end, 10), (left_end, self.BAR_HEIGHT - 10), 1)
+        pygame.draw.line(self.s, (65, 70, 84), (right_start, 10), (right_start, self.BAR_HEIGHT - 10), 1)
+
+        # Middle info cards (centered and responsive to width)
+        storage = self.camera.storage_info
+        storage_text = "--/-- MB" if storage is None else f"{int(storage[0])}/{int(storage[1])} MB"
+        state_name = str(self.State_Machine.active_state or "-")
+        fps_text = f"{int(self.fpsClock.get_fps())} fps"
+        cards = [
+            ("STATUS", f"{state_name} ({fps_text})", (140, 220, 165), 195),
+            ("FOTOS", str(self.State_Machine.pic_nr), (242, 245, 250), 92),
+            ("MAUS", f"{mouse_pos[0]}, {mouse_pos[1]}", (215, 222, 235), 130),
+            ("KAMERA-MEM", storage_text, (242, 245, 250), 175),
+        ]
+        avail_mid = max(0, (right_start - 10) - (left_end + 10))
+        gap = 10
+        while len(cards) > 1:
+            needed = sum(c[3] for c in cards) + gap * (len(cards) - 1)
+            if needed <= avail_mid:
+                break
+            # Drop optional MAUS card first on narrow windows
+            if len(cards) == 4:
+                cards.pop(2)
+            else:
+                cards.pop()
+        total_cards_w = sum(c[3] for c in cards) + gap * max(0, len(cards) - 1)
+        if total_cards_w <= avail_mid and cards:
+            cx = (left_end + 10) + (avail_mid - total_cards_w) // 2
+            for label, val, color, card_w in cards:
+                self._draw_info_card(pygame.Rect(cx, 7, card_w, self.BAR_HEIGHT - 15),
+                                     label, val, color)
+                cx += card_w + gap
+
+        # Right device & network status icons
+        usb_active = self.usb_open or self.usb_rect.collidepoint(mouse_pos)
+        self._draw_button_bg(
+            self.s, self.usb_rect, usb_active,
+            base_color=(48, 52, 64), base_border=(78, 84, 100))
+        usb_state = self.pic_usb_disconnected if path_to_usb_drive() == "" else self.pic_usb_connected
+        self._blit_centered_icon(usb_state, self.usb_rect)
+
+        self._draw_button_bg(
+            self.s, self.cam_rect, False,
+            base_color=(48, 52, 64), base_border=(78, 84, 100))
+        self._blit_centered_icon(self.pic_camera, self.cam_rect)
+
+        self._draw_button_bg(
+            self.s, self.wlan_rect, self.wlan_rect.collidepoint(mouse_pos),
+            base_color=(48, 52, 64), base_border=(78, 84, 100))
+        wlan_icon = "wlan_connected.png" if self.net.check_connection() else "wlan_disconnected.png"
+        self.object_areas.append(blit_image(
+            wlan_icon, self.s, self.wlan_rect.x + 5, self.wlan_rect.y + 5, 30, 30))
+
+        self.screen.blit(self.s, (0, 0))
         if time.monotonic() < self.wifi_until:
             notice_width = min(700, self.w - 40)
-            notice = pygame.Rect((self.w - notice_width) // 2, 60, notice_width, 70)
+            notice = pygame.Rect((self.w - notice_width) // 2, self.BAR_HEIGHT + 10, notice_width, 70)
             pygame.draw.rect(self.screen, (30, 30, 30), notice)
             pygame.draw.rect(self.screen, (254, 245, 223), notice, 2)
             draw_text(self.wifi_text[:70], "", 28, (255, 255, 255),
@@ -308,180 +427,269 @@ class show(object):
         self.config = config
         self.settings_view = SettingsView(config)
         self.countdown_start_time = 0
-        self.w = pygame.display.Info().current_w
-        self.h = pygame.display.Info().current_h
-        # load images
-        self.pic_arrow_down_left = load_image("arrow_down_left.png", 130, 130)
-        self.pic_arrow_down = load_image("arrow_down.png", 130, 130)
-        self.pic_arrow_up = load_image("arrow_up.png", 200, 200)
+        self.w, self.h = _surface_size(pygame.display.get_surface()) if pygame.display.get_surface() else (
+            pygame.display.Info().current_w, pygame.display.Info().current_h)
+        # load raw assets and cache resolution-scaled variants on demand
+        self._raw_arrow_down_left = load_image("arrow_down_left.png")
+        self._raw_arrow_down = load_image("arrow_down.png")
+        self._raw_arrow_up = load_image("arrow_up.png")
         self.pic_process = load_image("paint.png")
         self.pic_capture_background = load_image("capture.png")
+        self._scaled_cache = {}
+        self._fonts_cache = {}
         # picture values
         self.picture = None
         self.picture_path = None
+        self._picture_target_size = None
         self.pic_size = (0,0)
         self.pic_format = 0
-        
-        
+
+    @staticmethod
+    def _smoothscale(surface, size):
+        size = (max(1, int(size[0])), max(1, int(size[1])))
+        if hasattr(pygame.transform, 'smoothscale'):
+            return pygame.transform.smoothscale(surface, size)
+        return pygame.transform.scale(surface, size)
+
+    def _get_scaled(self, key, surface, size):
+        target = (max(1, int(size[0])), max(1, int(size[1])))
+        cached = self._scaled_cache.get((key, target))
+        if cached is None:
+            cached = self._smoothscale(surface, target)
+            self._scaled_cache[(key, target)] = cached
+        return cached
+
+    def _font(self, fontfile, size):
+        size = max(12, int(size))
+        key = (fontfile, size)
+        if key not in self._fonts_cache:
+            if fontfile == "":
+                self._fonts_cache[key] = pygame.font.SysFont("", size)
+            else:
+                self._fonts_cache[key] = pygame.font.Font(str(FONT_DIR / fontfile), size)
+        return self._fonts_cache[key]
+
+    def _render_fitted(self, text, fontfile, base_size, color, max_width=None, min_size=18):
+        size = max(min_size, int(base_size))
+        rendered = self._font(fontfile, size).render(text, 1, color)
+        if max_width is not None and max_width > 0:
+            while rendered.get_width() > max_width and size > min_size:
+                size = max(min_size, int(size * 0.9))
+                rendered = self._font(fontfile, size).render(text, 1, color)
+                if size == min_size:
+                    break
+        return rendered
+
     def screen(self, screen, screentype, picture=None, *args):
-        w = pygame.display.Info().current_w
-        h = pygame.display.Info().current_h
+        w, h = _surface_size(screen)
+        self.w, self.h = w, h
+        scale = layout_scale(w, h)
         if screentype == "usb_check":
             screen.fill((0, 0, 0))
-            draw_text('Kein USB-Stick erkannt', 'Amatic-Bold.ttf', 90,
-                      (255, 255, 255), 'center', 230, screen)
-            draw_text('Zum Überspringen eine beliebige Taste drücken.',
-                      'Amatic-Bold.ttf', 45, (255, 255, 255), 'center', 400, screen)
-            draw_text('Beim Einstecken eines Sticks startet die Anwendung automatisch.',
-                      'Amatic-Bold.ttf', 45, (255, 255, 255), 'center', 500, screen)
+            title = self._render_fitted('Kein USB-Stick erkannt', 'Amatic-Bold.ttf', 90 * scale, (255, 255, 255), w - 60)
+            line1 = self._render_fitted('Zum Überspringen eine beliebige Taste drücken.', 'Amatic-Bold.ttf', 45 * scale, (255, 255, 255), w - 60)
+            line2 = self._render_fitted('Beim Einstecken eines Sticks startet die Anwendung automatisch.', 'Amatic-Bold.ttf', 45 * scale, (255, 255, 255), w - 60)
+            screen.blit(title, ((w - title.get_width()) // 2, int(h * 0.25)))
+            screen.blit(line1, ((w - line1.get_width()) // 2, int(h * 0.44)))
+            screen.blit(line2, ((w - line2.get_width()) // 2, int(h * 0.56)))
             pygame.display.update()
 
         elif screentype == "startup":
             screen.fill((0, 0, 0))
             days = self.config.get('ftp_retention_days', 30)
-            draw_text('Server-Speicher wird geprüft', 'Amatic-Bold.ttf', 80,
-                      (255, 255, 255), 'center', 250, screen)
-            draw_text(f'Bilder älter als {days} Tage werden vom Server gelöscht.',
-                      'Amatic-Bold.ttf', 45, (255, 255, 255), 'center', 400, screen)
-            draw_text('Bitte warten ...', 'Amatic-Bold.ttf', 45,
-                      (255, 255, 255), 'center', 500, screen)
+            title = self._render_fitted('Server-Speicher wird geprüft', 'Amatic-Bold.ttf', 80 * scale, (255, 255, 255), w - 60)
+            line1 = self._render_fitted(f'Bilder älter als {days} Tage werden vom Server gelöscht.', 'Amatic-Bold.ttf', 45 * scale, (255, 255, 255), w - 60)
+            line2 = self._render_fitted('Bitte warten ...', 'Amatic-Bold.ttf', 45 * scale, (255, 255, 255), w - 60)
+            screen.blit(title, ((w - title.get_width()) // 2, int(h * 0.28)))
+            screen.blit(line1, ((w - line1.get_width()) // 2, int(h * 0.44)))
+            screen.blit(line2, ((w - line2.get_width()) // 2, int(h * 0.56)))
             pygame.display.update()
 
         elif screentype == "init":
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120)
-            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            screen.blit(self.pic_arrow_down, ((w-200)/2,h-250))
-            text_main = font2.render("Erstes  Testbild  aufnehmen",1,(255,255,255))
-            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
-            text_main = font2.render("und  Fotobox  +  Beleuchtung  einrichten",1,(255,255,255))
-            screen.blit(text_main, ((w-text_main.get_width())//2, (h+text_main.get_height())//2))
-            
+            screen.fill((0, 0, 0))
+            arrow_s = max(48, int(130 * scale))
+            arrow = self._get_scaled('arrow_down', self._raw_arrow_down, (arrow_s, arrow_s))
+            screen.blit(arrow, ((w - arrow_s) // 2, h - arrow_s - max(12, int(h * 0.04))))
+            line1 = self._render_fitted("Erstes  Testbild  aufnehmen", "Amatic-Bold.ttf", 120 * scale, (255, 255, 255), w - 60)
+            line2 = self._render_fitted("und  Fotobox  +  Beleuchtung  einrichten", "Amatic-Bold.ttf", 120 * scale, (255, 255, 255), w - 60)
+            block_h = line1.get_height() + line2.get_height() + max(8, int(12 * scale))
+            top_y = max(int(h * 0.14), (h - arrow_s - block_h) // 2)
+            screen.blit(line1, ((w - line1.get_width()) // 2, top_y))
+            screen.blit(line2, ((w - line2.get_width()) // 2, top_y + line1.get_height() + max(8, int(12 * scale))))
+
         elif screentype == "main":
             self.picture = None
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 200)
-            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            screen.blit(self.pic_arrow_down, ((w//2)-(130/2),h-150))
-            text_main = font2.render("Foto  aufnehmen",1,(255,255,255))
-            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
-            if len(args) > 0: 
-                if args[0] == "onlyqr":
-                    draw_text("Sie  benötigen  eine  QR-Code  Scanner  App  auf  ihrem  Handy  um  die  Bilder  herunter  zu  laden!","Amatic-Bold.ttf", 50, (255,165,9), "center", 100, screen)
-                
+            screen.fill((0, 0, 0))
+            arrow_s = max(48, int(130 * scale))
+            arrow = self._get_scaled('arrow_down', self._raw_arrow_down, (arrow_s, arrow_s))
+            screen.blit(arrow, ((w - arrow_s) // 2, h - arrow_s - max(12, int(h * 0.02))))
+            text_main = self._render_fitted("Foto  aufnehmen", "Amatic-Bold.ttf", 200 * scale, (255, 255, 255), w - 80)
+            screen.blit(text_main, ((w - text_main.get_width()) // 2, (h - text_main.get_height()) // 2))
+            if len(args) > 0 and args[0] == "onlyqr":
+                qr_hint = self._render_fitted(
+                    "Sie  benötigen  eine  QR-Code  Scanner  App  auf  ihrem  Handy  um  die  Bilder  herunter  zu  laden!",
+                    "Amatic-Bold.ttf", 50 * scale, (255, 165, 9), w - 60)
+                screen.blit(qr_hint, ((w - qr_hint.get_width()) // 2, int(h * 0.11)))
+
         elif screentype == "take_photo":
-            screen.fill((0,0,0))
-            screen.blit(self.pic_capture_background, (0, 0))
-            draw_text("Lächeln", "Amatic-Bold.ttf", 500, (255,255,255), "center", 90, screen)
-            # arrow look up to camera
-            screen.blit(self.pic_arrow_up, (w/2-100,0))
+            screen.fill((0, 0, 0))
+            bg = self._get_scaled('capture_bg', self.pic_capture_background, (w, h))
+            screen.blit(bg, (0, 0))
+            arrow_s = max(64, int(200 * scale))
+            arrow_up = self._get_scaled('arrow_up', self._raw_arrow_up, (arrow_s, arrow_s))
+            arrow_y = max(8, int(h * 0.015))
+            screen.blit(arrow_up, ((w - arrow_s) // 2, arrow_y))
+            smile = self._render_fitted("Lächeln", "Amatic-Bold.ttf", 440 * scale, (255, 255, 255), w - 80)
+            smile_y = max(arrow_y + arrow_s + max(4, int(h * 0.01)), int(h * 0.22))
+            screen.blit(smile, ((w - smile.get_width()) // 2, smile_y))
             pygame.display.update() #needed, cause the main loop is interrupted
-                        
+
         elif screentype == "countdown":
-            screen.fill((0,0,0))
-            screen.blit(self.pic_capture_background, (0,0))
-            pygame.draw.rect(screen, (255,255,255) ,(300,10,840,560))
-            
+            screen.fill((0, 0, 0))
+            bg = self._get_scaled('capture_bg', self.pic_capture_background, (w, h))
+            screen.blit(bg, (0, 0))
+            layout = countdown_layout(w, h)
+            pygame.draw.rect(screen, (255, 255, 255), layout['preview_rect'])
+
         elif screentype == "processing":
-            screen.fill((0,0,0))
-            screen.blit(self.pic_process, ((w-self.pic_process.get_width())/2, 200))
-            draw_text(f"Foto {picture}", "Amatic-Bold.ttf", 60, (30,30,30), "center", (int((h/100)*90)), screen)
-            draw_text("Bearbeite Foto", "Amatic-Bold.ttf", 150, (255,255,255), "center", (int((h/100)*55)), screen)
+            screen.fill((0, 0, 0))
+            proc_s = max(80, int(256 * scale))
+            proc_icon = self._get_scaled('paint', self.pic_process, (proc_s, proc_s))
+            icon_y = int(h * 0.16)
+            screen.blit(proc_icon, ((w - proc_s) // 2, icon_y))
+            title = self._render_fitted("Bearbeite Foto", "Amatic-Bold.ttf", 150 * scale, (255, 255, 255), w - 60)
+            title_y = max(icon_y + proc_s + max(16, int(h * 0.03)), int(h * 0.54))
+            screen.blit(title, ((w - title.get_width()) // 2, title_y))
+            nr_text = self._render_fitted(f"Foto {picture}", "Amatic-Bold.ttf", 60 * scale, (110, 110, 110), w - 60)
+            screen.blit(nr_text, ((w - nr_text.get_width()) // 2, int(h * 0.88)))
             pygame.display.update() #needed, cause the main loop is interrupted
- 
+
         elif screentype == "settings":
             ftp_info = picture if isinstance(picture, dict) else None
             status = args[0] if len(args) > 0 else ''
             busy = args[1] if len(args) > 1 else False
             self.settings_view.draw(screen, ftp_info, status, busy)
-                       
+
         elif screentype == "show":
-            # load picture
-            if self.picture is None or self.picture_path != picture:
+            if h <= 0 or w <= 0:
+                raise ValueError(f"Invalid screen size: {(w, h)}")
+            # load and scale picture to current resolution
+            if (self.picture is None or self.picture_path != picture or
+                    self._picture_target_size != (w, h)):
                 self.logger.info("SHOW: load pic " + str(picture))
                 try:
-                    self.picture = pygame.image.load(picture)
+                    raw_pic = pygame.image.load(picture)
                 except Exception as exc:
                     self.logger.warning(f"SHOW: pygame.image.load failed ({exc}); using Pillow fallback")
                     with Image.open(picture) as pil_img:
                         rgb_img = pil_img.convert("RGB")
-                        self.picture = pygame.image.fromstring(
+                        raw_pic = pygame.image.fromstring(
                             rgb_img.tobytes(), rgb_img.size, rgb_img.mode)
                 self.picture_path = picture
+                raw_size = raw_pic.get_rect().size
+                if raw_size[1] <= 0:
+                    raise ValueError(f"Invalid picture size: {raw_size}")
+                self.pic_format = raw_size[0] / raw_size[1]
+                self.logger.debug(f"pic size: {raw_size}")
+                target_h = max(1, int(h * 0.68))
+                target_w = max(1, int(target_h * self.pic_format))
+                max_pic_w = max(100, w - int(w * 0.04))
+                if target_w > max_pic_w:
+                    target_w = max_pic_w
+                    target_h = max(1, int(target_w / self.pic_format))
+                self.picture = pygame.transform.scale(raw_pic, (target_w, target_h))
+                self._picture_target_size = (w, h)
                 self.pic_size = self.picture.get_rect().size
-                if self.pic_size[1] <= 0 or h <= 0:
-                    raise ValueError(f"Invalid picture or screen size: {self.pic_size}, h={h}")
-                self.pic_format = self.pic_size[0]/self.pic_size[1]
-                self.logger.debug(f"pic size: {self.pic_size}")
-                target_h = max(1, int(h/100*70))
-                target_w = max(1, int(target_h*self.pic_format))
-                self.picture = pygame.transform.scale(self.picture, (target_w, target_h))
-                self.pic_size = self.picture.get_rect().size
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 100)
-            screen.fill((0,0,0))
-            # picture
-            screen.blit(self.picture, (int((self.w - self.pic_size[0]) / 2), 10))
-            # arrow next pic
-            screen.blit(self.pic_arrow_down_left, (200,h-150))
-            # if network is connected
+
+            screen.fill((0, 0, 0))
+            screen.blit(self.picture, ((w - self.pic_size[0]) // 2, max(8, int(h * 0.015))))
+
+            arrow_s = max(48, int(130 * scale))
+            arrow_y = h - arrow_s - max(8, int(h * 0.02))
+            left_x = max(20, int(w * 0.025))
+            new_pic_surf = self._render_fitted("Neues Foto aufnehmen", "Amatic-Bold.ttf", 100 * scale, (255, 255, 255), int(w * 0.45))
+            text_y = arrow_y - new_pic_surf.get_height() - max(4, int(h * 0.01))
+            screen.blit(new_pic_surf, (left_x, text_y))
+            arrow_left = self._get_scaled('arrow_down_left', self._raw_arrow_down_left, (arrow_s, arrow_s))
+            screen.blit(arrow_left, (left_x + max(0, (new_pic_surf.get_width() - arrow_s) // 2), arrow_y))
+
             if self.net.check_connection():
-                screen.blit(self.pic_arrow_down, ((self.w//2)-(130/2),self.h-150))
-                text_main = font2.render("Foto  runterladen",1,(255,255,255))
-                screen.blit(text_main, ((self.w//2, int(self.h-260))))
-            # text
-            text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
-            screen.blit(text_main, ((20, int(h-260))))
-            #show picture index
+                dl_surf = self._render_fitted("Foto  runterladen", "Amatic-Bold.ttf", 100 * scale, (255, 255, 255), int(w * 0.42))
+                dl_x = max(w // 2 + max(20, int(w * 0.02)), left_x + new_pic_surf.get_width() + 30)
+                if dl_x + dl_surf.get_width() > w - 20:
+                    dl_x = max(w // 2, w - dl_surf.get_width() - 20)
+                screen.blit(dl_surf, (dl_x, text_y))
+                arrow_down = self._get_scaled('arrow_down', self._raw_arrow_down, (arrow_s, arrow_s))
+                screen.blit(arrow_down, (dl_x + max(0, (dl_surf.get_width() - arrow_s) // 2), arrow_y))
+
             if len(args) > 0 and self.config.get("show_picture_index", False):
-                draw_text(f"Foto  {args[0]}  ", "Amatic-Bold.ttf", 60, (255,255,255), 1250, (int((h/100)*90)), screen)
+                idx_surf = self._render_fitted(f"Foto  {args[0]}", "Amatic-Bold.ttf", 56 * scale, (255, 255, 255), int(w * 0.25))
+                screen.blit(idx_surf, (w - idx_surf.get_width() - max(16, int(w * 0.02)), int(h * 0.90)))
 
         elif screentype == "upload":
-            font = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 150)
-            screen.fill((0,0,0))
-            screen.blit(self.pic_process, ((w-self.pic_process.get_width())/2, 200))
-            txt_working = font.render("Bereite  QR-Code  für  download  vor",1,(255,255,255))
-            screen.blit(txt_working, ((w-txt_working.get_width())//2, (int((h/100)*40)+txt_working.get_height())))
+            screen.fill((0, 0, 0))
+            proc_s = max(80, int(256 * scale))
+            proc_icon = self._get_scaled('paint', self.pic_process, (proc_s, proc_s))
+            icon_y = int(h * 0.16)
+            screen.blit(proc_icon, ((w - proc_s) // 2, icon_y))
+            txt_working = self._render_fitted("Bereite  QR-Code  für  download  vor", "Amatic-Bold.ttf", 140 * scale, (255, 255, 255), w - 60)
+            txt_y = max(icon_y + proc_s + max(16, int(h * 0.03)), int(h * 0.54))
+            screen.blit(txt_working, ((w - txt_working.get_width()) // 2, txt_y))
             pygame.display.update() #needed, cause the main loop is interrupted
-                         
+
         elif screentype == "qr_download":
             self.logger.info("SHOW: qr download")
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"),90)
-            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            # qr code
+            screen.fill((0, 0, 0))
+            title = self._render_fitted("Den QR Code jetzt mit einer Handy App einscannen", "Amatic-Bold.ttf", 86 * scale, (255, 255, 255), w - 60)
+            title_y = max(8, int(h * 0.015))
+            screen.blit(title, ((w - title.get_width()) // 2, title_y))
+
+            qr_s = max(140, int(280 * scale))
             qr_code = pygame.image.load(os.getcwd() + "/link.png")
-            qr_code = pygame.transform.scale(qr_code, (300, 300))
-            screen.blit(qr_code, ((w/2)-150, 120))
-            # arrows
-            screen.blit(self.pic_arrow_down_left, (200,h-150))
-            # text
-            text_main = font2.render("Neues Foto aufnehmen",1,(255,255,255))
-            screen.blit(text_main, ((20, int(h-260))))
-            text_main = font2.render("Den QR Code jetzt mit einer Handy App einscannen",1,(255,255,255))
-            screen.blit(text_main, ((w/2)-(text_main.get_width()/2), 10))
-            draw_text("Falls  Sie  keinen  QR-Code  Scanner  haben,  laden  Sie  einen  aus  dem  App  Store  ihres  Handys  herunter","Amatic-Bold.ttf",50,(255,255,255),"center", h/100*47,screen)
-            draw_text("Der  QR-Code  muss  jetzt  eingescannt  werden  und  ist  später  nicht  mehr  verfügbar!","Amatic-Bold.ttf",50,(255,255,255),"center", h/100*52,screen)
-            draw_text("Die  Bilder  sind  nur  einige  Tage  als  download  verfügbar  und  werden  dann  automatisch  gelöscht.","Amatic-Bold.ttf",50,(255,255,255),"center", h/100*57,screen)
+            qr_code = pygame.transform.scale(qr_code, (qr_s, qr_s))
+            qr_y = title_y + title.get_height() + max(8, int(h * 0.015))
+            screen.blit(qr_code, ((w - qr_s) // 2, qr_y))
+
+            info_y = qr_y + qr_s + max(10, int(h * 0.02))
+            line_step = max(24, int(44 * scale))
+            for idx, info_text in enumerate((
+                "Falls  Sie  keinen  QR-Code  Scanner  haben,  laden  Sie  einen  aus  dem  App  Store  ihres  Handys  herunter",
+                "Der  QR-Code  muss  jetzt  eingescannt  werden  und  ist  später  nicht  mehr  verfügbar!",
+                "Die  Bilder  sind  nur  einige  Tage  als  download  verfügbar  und  werden  dann  automatisch  gelöscht.",
+            )):
+                info_surf = self._render_fitted(info_text, "Amatic-Bold.ttf", 46 * scale, (255, 255, 255), w - 60)
+                screen.blit(info_surf, ((w - info_surf.get_width()) // 2, info_y + idx * line_step))
+
+            arrow_s = max(48, int(130 * scale))
+            arrow_y = h - arrow_s - max(8, int(h * 0.02))
+            left_x = max(20, int(w * 0.025))
+            new_pic_surf = self._render_fitted("Neues Foto aufnehmen", "Amatic-Bold.ttf", 90 * scale, (255, 255, 255), int(w * 0.45))
+            screen.blit(new_pic_surf, (left_x, arrow_y - new_pic_surf.get_height() - max(4, int(h * 0.01))))
+            arrow_left = self._get_scaled('arrow_down_left', self._raw_arrow_down_left, (arrow_s, arrow_s))
+            screen.blit(arrow_left, (left_x + max(0, (new_pic_surf.get_width() - arrow_s) // 2), arrow_y))
 
         elif screentype == "error":
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120)
-            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            text_main = font2.render("OOPS,  etwas  lief  schief",1,(255,255,255))
-            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
+            screen.fill((0, 0, 0))
+            text_main = self._render_fitted("OOPS,  etwas  lief  schief", "Amatic-Bold.ttf", 120 * scale, (255, 255, 255), w - 80)
+            screen.blit(text_main, ((w - text_main.get_width()) // 2, (h - text_main.get_height()) // 2))
 
         elif screentype == "quit":
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120)
-            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            text_main = font2.render("Beende  Programm,  bitte  warten...",1,(255,255,255))
-            screen.blit(text_main, ((w-text_main.get_width())//2, (h-text_main.get_height())//2))
+            screen.fill((0, 0, 0))
+            text_main = self._render_fitted("Beende  Programm,  bitte  warten...", "Amatic-Bold.ttf", 120 * scale, (255, 255, 255), w - 80)
+            screen.blit(text_main, ((w - text_main.get_width()) // 2, (h - text_main.get_height()) // 2))
             pygame.display.update() #needed, cause the main loop is quit
 
         elif screentype == "shutdown":
-            font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 120)
-            pygame.draw.rect(screen,(0,0,0),Rect(0,0,w,h))
-            text_main = font2.render("Fahre  Fotobox  herunter,  bitte  warten  und  erst",1,(255,255,255))
-            screen.blit(text_main, ((w-text_main.get_width())//2, ((h-text_main.get_height())/2)-100))
-            text_main = font2.render("ausschalten  wenn  Monitor  im  Standby!",1,(255,255,255))
-            screen.blit(text_main, ((w-text_main.get_width())//2, ((h-text_main.get_height())/2)+100))
-            pygame.display.update() #needed, cause the main loop is quit            
-            
+            screen.fill((0, 0, 0))
+            line1 = self._render_fitted("Fahre  Fotobox  herunter,  bitte  warten  und  erst", "Amatic-Bold.ttf", 120 * scale, (255, 255, 255), w - 80)
+            line2 = self._render_fitted("ausschalten  wenn  Monitor  im  Standby!", "Amatic-Bold.ttf", 120 * scale, (255, 255, 255), w - 80)
+            gap = max(12, int(24 * scale))
+            total_h = line1.get_height() + line2.get_height() + gap
+            top_y = (h - total_h) // 2
+            screen.blit(line1, ((w - line1.get_width()) // 2, top_y))
+            screen.blit(line2, ((w - line2.get_width()) // 2, top_y + line1.get_height() + gap))
+            pygame.display.update() #needed, cause the main loop is quit
+
         else:
             self.logger.warning("SHOW: an undefinded screen has been called!")
                   

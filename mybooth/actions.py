@@ -3,7 +3,7 @@ import pygame.gfxdraw
 from pygame.locals import*
 import time
 import os, random, math
-from mybooth.display import FONT_DIR, draw_text
+from mybooth.display import FONT_DIR, countdown_layout, draw_text
 
 
 def load_sliced_sprites(w, h, filename):
@@ -78,8 +78,6 @@ class SpriteAnimation(pygame.sprite.Sprite):
 
 class Countdown(object):
     _SUPERSAMPLE = 2
-    _OUTER_RADIUS = 126
-    _INNER_RADIUS = 120
 
     def __init__(self, countdown_time, text_size, pos_w, pos_h, fps, screen):
         pygame.sprite.Sprite.__init__(self)
@@ -99,17 +97,20 @@ class Countdown(object):
         self.elapsed = 0.0
         self.finished = False
 
-        self._center_x = int(screen.get_width() / 2)
-        self._center_y = min(720, max(self._OUTER_RADIUS + 10,
-                                      screen.get_height() - self._OUTER_RADIUS - 12))
-        self._font = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 220)
+        screen_w, screen_h = screen.get_size()
+        layout = countdown_layout(screen_w, screen_h)
+        self._outer_radius = layout['outer_radius']
+        self._inner_radius = layout['inner_radius']
+        self._center_x = layout['center_x']
+        self._center_y = layout['center_y']
+        self._font = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), layout['font_size'])
         self._digit_surfaces = {
             label: self._font.render(label, True, (0, 0, 0))
             for label in self.frames
         }
         self._bg_rect, self._bg_patch = self._capture_bg_patch(screen)
         self._base_clock = self._render_base_clock()
-        wedge_hi_size = (self._INNER_RADIUS * 2 + 4) * self._SUPERSAMPLE
+        wedge_hi_size = (self._inner_radius * 2 + 4) * self._SUPERSAMPLE
         self._hi_wedge_surface = self._make_alpha_surface(wedge_hi_size, wedge_hi_size)
         self.image = self._digit_surfaces[self.frames[self.act_frame]]
         self.rect = self.image.get_rect()
@@ -121,8 +122,8 @@ class Countdown(object):
     def _capture_bg_patch(self, screen):
         max_w = max((surf.get_width() for surf in self._digit_surfaces.values()), default=0)
         max_h = max((surf.get_height() for surf in self._digit_surfaces.values()), default=0)
-        half_w = max(self._OUTER_RADIUS + 6, max_w // 2 + 8)
-        half_h = max(self._OUTER_RADIUS + 6, max_h // 2 + 8)
+        half_w = max(self._outer_radius + 6, max_w // 2 + 8)
+        half_h = max(self._outer_radius + 6, max_h // 2 + 8)
         raw_rect = pygame.Rect(
             self._center_x - half_w,
             self._center_y - half_h,
@@ -150,7 +151,7 @@ class Countdown(object):
         return pygame.transform.scale(surface, size)
 
     def _render_base_clock(self):
-        diameter = self._OUTER_RADIUS * 2 + 4
+        diameter = self._outer_radius * 2 + 4
         scale = self._SUPERSAMPLE
         hi_size = diameter * scale
         hi_surface = self._make_alpha_surface(hi_size, hi_size)
@@ -159,19 +160,19 @@ class Countdown(object):
             hi_surface,
             (100, 100, 100, 255),
             (hi_center, hi_center),
-            self._OUTER_RADIUS * scale,
+            self._outer_radius * scale,
         )
         return self._smoothscale(hi_surface, (diameter, diameter))
 
     def _render_wedge(self, progress):
-        diameter = self._INNER_RADIUS * 2 + 4
+        diameter = self._inner_radius * 2 + 4
         if progress <= 0.0:
             return None
         scale = self._SUPERSAMPLE
         hi_surface = self._hi_wedge_surface
         hi_surface.fill((0, 0, 0, 0))
         hi_center = hi_surface.get_width() // 2
-        hi_radius = self._INNER_RADIUS * scale
+        hi_radius = self._inner_radius * scale
         if progress >= 1.0:
             pygame.draw.circle(hi_surface, (200, 200, 200, 255),
                                (hi_center, hi_center), hi_radius)
