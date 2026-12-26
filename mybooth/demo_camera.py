@@ -45,9 +45,9 @@ class DemoCamera:
     def copy_picture(self, store_to, file_path):
         try:
             now = datetime.datetime.now()
-            date_folder = os.path.join(store_to, now.strftime('%d.%m.%y'))
+            date_folder = os.path.normpath(os.path.join(store_to, now.strftime('%d.%m.%y')))
             os.makedirs(date_folder, exist_ok=True)
-            target = os.path.join(date_folder, now.strftime('%H-%M-%S') + '.jpg')
+            target = os.path.normpath(os.path.join(date_folder, now.strftime('%H-%M-%S') + '.jpg'))
             image = Image.new('RGB', (1280, 720), (45, 85, 150))
             draw = ImageDraw.Draw(image)
             draw.text((50, 50), 'mybooth DEMO', fill=(255, 255, 255))

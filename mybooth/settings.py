@@ -343,12 +343,15 @@ class SettingsView:
         return None
 
     def _handle_edit_event(self, event):
-        if event.type == pygame.MOUSEBUTTONUP:
+        if event.type == pygame.MOUSEBUTTONUP and getattr(event, 'button', 1) == 1:
             position = getattr(event, 'pos', None)
-            if (self._back_rect is not None and position is not None and
+            if position is None:
+                position = pygame.mouse.get_pos()
+            if (self._back_rect is not None and
                     self._back_rect.collidepoint(position)):
                 self.editing_key = None
                 self.edit_text = ''
+                self.confirm_delete = False
                 return 'back'
             self.editing_key = None
             self.edit_text = ''

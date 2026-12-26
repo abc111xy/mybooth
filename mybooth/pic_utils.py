@@ -16,9 +16,9 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
         return ""
 
     # company logo
-    logo = Image.open(str(BASE_DIR / "images" / config.get('image_logo', 'logo.jpg')), 'r')
-    logo_w, logo_h = logo.size
-    logo = logo.convert("RGBA")
+    logo_path = str(BASE_DIR / "images" / config.get('image_logo', 'logo.jpg'))
+    with Image.open(logo_path) as logo_src:
+        logo = logo_src.convert("RGBA")
     datas = logo.getdata()
     newData = []
     for item in datas:
@@ -29,7 +29,8 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
     logo.putdata(newData)
     
     # picture
-    img = Image.open(pic_file, 'r')
+    with Image.open(pic_file) as img_src:
+        img = img_src.convert("RGB")
     img_w, img_h = img.size
     
     # background
@@ -47,30 +48,26 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
     draw = ImageDraw.Draw(background) 
     font = ImageFont.truetype(str(BASE_DIR / "fonts" / config.get('image_text_font', 'DancingScript-Bold.ttf')),
                               config.get('image_text_font_size', 100))
+    text_color = tuple(config.get('image_text_color', [179, 161, 85, 255]))
+    if len(text_color) > 3:
+        text_color = text_color[:3]
     draw.text((config.get('image_text_x', 800), config.get('image_text_y', 2050)),
               config.get('image_text', ''), font=font,
-              fill=tuple(config.get('image_text_color', [179, 161, 85, 255])))
+              fill=text_color)
     pic_time = datetime.datetime.now()    
     
     # save to internal memory if no usb drive exists
-    if path_to_usb_drive() == "":
-        if not os.path.exists(path_to_pics + pic_time.strftime("%d.%m.%y") + "/"):
-            os.makedirs(path_to_pics + pic_time.strftime("%d.%m.%y") + "/")
-        if config.get("pic_save_filename_as_nr", False):
-            pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + str(pic_nr) + ".jpg"
-        else:
-            pic_name_and_path = path_to_pics + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
-        logger.info("PROCESS: Pic: " + pic_name_and_path)
-        background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
+    usb_drive = path_to_usb_drive()
+    base_output_dir = path_to_pics if usb_drive == "" else usb_drive
+    output_dir = os.path.normpath(os.path.join(base_output_dir, pic_time.strftime("%d.%m.%y")))
+    os.makedirs(output_dir, exist_ok=True)
+    if config.get("pic_save_filename_as_nr", False):
+        filename = "Prinsenhof-" + str(pic_nr) + ".jpg"
     else:
-        if not os.path.exists(path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/"):
-            os.makedirs(path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/")
-        if config.get("pic_save_filename_as_nr", False):
-            pic_name_and_path = path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + str(pic_nr) + ".jpg"
-        else:
-            pic_name_and_path = path_to_usb_drive() + pic_time.strftime("%d.%m.%y") + "/Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
-        logger.info("PROCESS: Pic: " + pic_name_and_path)
-        background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
+        filename = "Prinsenhof-" + pic_time.strftime("%H%M%S") + ".jpg"
+    pic_name_and_path = os.path.normpath(os.path.join(output_dir, filename))
+    logger.info("PROCESS: Pic: " + pic_name_and_path)
+    background.save(pic_name_and_path, "JPEG", quality=85, optimize=True, progressive=True)
     
     # write exif into file
     write_exif(pic_name_and_path, 0, "000", logger)
@@ -80,11 +77,14 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
 def write_exif(filename, capture_nbr, pic_id, logger):
 	"""Adding Exif data to image files
 	"""
+	tmp_filename = None
 	try:
-		im = Image.open(filename)
+		with Image.open(filename) as im:
+			im.load()
+			im_copy = im.copy()
 		exif_dict = piexif.load(filename)
 		# process im and exif_dict...
-		w, h = im.size
+		w, h = im_copy.size
 		exif_dict["0th"][piexif.ImageIFD.XResolution] = (w, 1)
 		exif_dict["0th"][piexif.ImageIFD.YResolution] = (h, 1)
 		exif_dict["0th"][piexif.ImageIFD.Model] = "Fotobox vom Prinsenhof"
@@ -104,8 +104,16 @@ def write_exif(filename, capture_nbr, pic_id, logger):
 		#exif_dict["GPS"][piexif.ImageIFD.GPSLongitude] = ()	
 		exif_bytes = piexif.dump(exif_dict)
 		logger.info("EXIF: adding metadata to image file")
-		im.save(filename, "jpeg", exif=exif_bytes)
+		tmp_filename = filename + ".tmp"
+		im_copy.save(tmp_filename, "jpeg", exif=exif_bytes)
+		os.replace(tmp_filename, filename)
+		tmp_filename = None
 	except Exception as e:
-		#LOGGER.warning(f"EXIF: couldn't add exif informations to picture [{e}]")
 		logger.warning(f"EXIF: couldn't add exif informations to picture [{e}]")
+	finally:
+		if tmp_filename and os.path.exists(tmp_filename):
+			try:
+				os.remove(tmp_filename)
+			except OSError:
+				pass
     

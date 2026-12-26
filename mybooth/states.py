@@ -151,10 +151,12 @@ class StateMachine(object):
         return self.camera.preview()
 
     def _process_picture(self):
-        raw_picture = self.camera.copy_picture(self.path_to_pics + 'raw/', self.last_pic)
+        raw_dir = os.path.normpath(os.path.join(self.path_to_pics, 'raw'))
+        complete_dir = os.path.normpath(os.path.join(self.path_to_pics, 'complete'))
+        raw_picture = self.camera.copy_picture(raw_dir, self.last_pic)
         if not raw_picture:
             return ''
-        return process_pic(self.path_to_pics + 'complete/', raw_picture,
+        return process_pic(complete_dir, raw_picture,
                            self.logger, self.pic_nr, self.config)
 
     def _cleanup_startup(self):
@@ -396,7 +398,11 @@ class StateMachine(object):
 
         elif state == 'show_pic':
             self.active_state = 'show_pic'
-            self.show.screen(self.screen, 'show', self.last_pic, self.pic_nr)
+            try:
+                self.show.screen(self.screen, 'show', self.last_pic, self.pic_nr)
+            except Exception as exc:
+                self.logger.error(f'SHOW: Could not display picture {self.last_pic}: {exc}')
+                return self.activate('error')
             pygame.event.set_allowed(pygame.USEREVENT)
 
         elif state == 'settings':

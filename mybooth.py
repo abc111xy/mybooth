@@ -121,6 +121,7 @@ while run:
             if event.key == pygame.K_d:
                 if set_debug:
                     set_debug = False
+                    hud.close_help()
                     pygame.mouse.set_visible(False)
                 else:
                     set_debug = True
@@ -167,15 +168,25 @@ while run:
             if event.button == 1:
                 if set_debug and sm.active_state != "settings":
                     if hud.shutdown_rect.collidepoint(event.pos):
+                        hud.close_help()
                         run = False
                         shutdown = True
                         continue
                     if hud.settings_rect.collidepoint(event.pos):
+                        hud.close_help()
                         sm.activate("settings")
+                        continue
+                    if hud.help_rect.collidepoint(event.pos):
+                        hud.toggle_help()
                         continue
                     if hud.wlan_rect.collidepoint(event.pos):
                         hud.show_wifi()
                         continue
+                    if hud.help_open:
+                        if (hud.help_close_rect is not None and hud.help_close_rect.collidepoint(event.pos)) or (
+                                hud.help_panel_rect is not None and not hud.help_panel_rect.collidepoint(event.pos)):
+                            hud.close_help()
+                            continue
 
             # if the middle button is released
             elif event.button == 2:
@@ -194,6 +205,9 @@ while run:
                 print (f"obj_areas: {object_areas}")
 
         # Keyboard quit
+        if event.type == KEYDOWN and event.key == K_ESCAPE and sm.active_state != "settings" and hud.help_open:
+            hud.close_help()
+            continue
         if (event.type == pygame.QUIT) or (event.type == KEYDOWN and event.key == K_ESCAPE): # or (event.type==USEREVENT and event.button==18):
             run = False  
             

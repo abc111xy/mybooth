@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pygame
 from pygame.locals import*
+from PIL import Image
 from mybooth.utils import net_ctl, path_to_usb_drive, get_wifi_ssid
 from mybooth.camera import cam_ctl
 from mybooth.settings import SettingsView
@@ -72,30 +73,107 @@ class draw_hud(object):
         self.pic_settings = load_image("camera2.png", 40, 40)
         self.shutdown_rect = pygame.Rect(10, 5, 40, 40)
         self.settings_rect = pygame.Rect(60, 5, 190, 40)
+        self.help_rect = pygame.Rect(258, 5, 40, 40)
         self.wlan_rect = pygame.Rect(self.w - 55, 5, 40, 40)
+        self.help_open = False
+        self.help_panel_rect = None
+        self.help_close_rect = None
         self.wifi_text = ''
         self.wifi_until = 0
+        self.help_entries = (
+            ('Enter', 'Foto aufnehmen (Start / Hauptbildschirm)'),
+            ('D', 'Debugleiste und Mauszeiger umschalten'),
+            ('F', 'Vollbildmodus umschalten'),
+            ('Esc', 'Beenden (Einstellungen / Hilfe: schließen)'),
+            ('Beliebige Taste', 'USB-Hinweis beim Start überspringen'),
+            ('Button 16 (GPIO)', 'Foto aufnehmen / QR-Download starten'),
+            ('Button 22 (GPIO)', "Zurück zu 'Foto aufnehmen'"),
+            ('Mausrad', 'In Einstellungen scrollen'),
+        )
 
     def show_wifi(self):
         ssid = get_wifi_ssid()
         self.wifi_text = 'WLAN: ' + ssid if ssid else 'Kein WLAN verbunden'
         self.wifi_until = time.monotonic() + 5
 
+    def toggle_help(self):
+        self.help_open = not self.help_open
+
+    def close_help(self):
+        self.help_open = False
+
+    def _draw_button_bg(self, surface, rect, hovered, base_color=None,
+                        base_border=None, hover_color=(255, 240, 145),
+                        hover_border=(255, 175, 0)):
+        if hovered:
+            glow_rect = rect.inflate(4, 4)
+            pygame.draw.rect(surface, hover_border, glow_rect)
+            pygame.draw.rect(surface, hover_color, rect)
+            pygame.draw.rect(surface, hover_border, rect, 2)
+        elif base_color is not None:
+            pygame.draw.rect(surface, base_color, rect)
+            if base_border is not None:
+                pygame.draw.rect(surface, base_border, rect, 1)
+
+    def _draw_help_window(self, mouse_pos):
+        h = pygame.display.Info().current_h
+        panel_w = min(700, self.w - 40)
+        row_h = 34
+        panel_h = 98 + len(self.help_entries) * row_h
+        panel_x = (self.w - panel_w) // 2
+        panel_y = min(65, max(55, (h - panel_h) // 2))
+        self.help_panel_rect = pygame.Rect(panel_x, panel_y, panel_w, panel_h)
+        pygame.draw.rect(self.screen, (28, 28, 32), self.help_panel_rect)
+        pygame.draw.rect(self.screen, (254, 245, 223), self.help_panel_rect, 2)
+
+        draw_text('Tastenbelegung & Steuerung', '', 32, (254, 245, 223),
+                  panel_x + 22, panel_y + 16, self.screen)
+
+        self.help_close_rect = pygame.Rect(panel_x + panel_w - 48, panel_y + 12, 34, 34)
+        close_hovered = self.help_close_rect.collidepoint(mouse_pos)
+        self._draw_button_bg(
+            self.screen, self.help_close_rect, close_hovered,
+            base_color=(65, 65, 72), base_border=(140, 140, 150),
+            hover_color=(220, 85, 70), hover_border=(255, 190, 175))
+        close_font = pygame.font.SysFont('', 28)
+        close_surf = close_font.render('X', 1, (255, 255, 255))
+        self.screen.blit(close_surf, (
+            self.help_close_rect.x + (self.help_close_rect.width - close_surf.get_width()) // 2,
+            self.help_close_rect.y + (self.help_close_rect.height - close_surf.get_height()) // 2))
+
+        pygame.draw.line(self.screen, (110, 110, 118),
+                         (panel_x + 20, panel_y + 56),
+                         (panel_x + panel_w - 20, panel_y + 56), 1)
+
+        y = panel_y + 68
+        key_col_w = 210
+        for key_label, description in self.help_entries:
+            draw_text(key_label, '', 25, (255, 215, 110),
+                      panel_x + 24, y, self.screen)
+            draw_text(description, '', 25, (245, 245, 245),
+                      panel_x + 24 + key_col_w, y, self.screen)
+            y += row_h
+
+        draw_text('Klick auf ? oder X schließt dieses Fenster.', '', 20,
+                  (180, 180, 185), panel_x + 24, panel_y + panel_h - 28, self.screen)
+
     def update(self):
+        mouse_pos = pygame.mouse.get_pos()
         self.s.fill((254,245,223)) #,125))
-        draw_text(str(int(self.fpsClock.get_fps())) + " fps","", 30, (0,0,0), 270, 5, self.s)
-        draw_text("STATE: " + str(self.State_Machine.active_state),"", 30, (0,0,0), 270, 30, self.s)
-        draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 30, (0,0,0), 600, 10, self.s)
-        draw_text("Cam Mem Free/Capacity:", "", 30, (0, 0, 0), 900, 5, self.s)
+        draw_text(str(int(self.fpsClock.get_fps())) + " fps","", 28, (0,0,0), 312, 5, self.s)
+        draw_text("STATE: " + str(self.State_Machine.active_state),"", 24, (0,0,0), 312, 30, self.s)
+        draw_text(f"Mouse x: {mouse_pos[0]}","", 26, (0,0,0), 472, 5, self.s)
+        draw_text(f"Mouse y: {mouse_pos[1]}","", 26, (0,0,0), 472, 30, self.s)
+        draw_text(f"Pictures taken: {self.State_Machine.pic_nr}","", 26, (0,0,0), 625, 12, self.s)
+        draw_text("Cam Mem Free/Capacity:", "", 24, (0, 0, 0), 815, 5, self.s)
         storage = self.camera.storage_info
         if storage is None:
             storage_text = "--/-- MB"
         else:
             storage_text = f"{int(storage[0])}/{int(storage[1])} MB"
-        draw_text(storage_text, "", 30, (0, 0, 0), 1000, 30, self.s)
-        draw_text(f"Mouse x: {pygame.mouse.get_pos()[0]}","", 30, (0,0,0), 430, 5, self.s)
-        draw_text(f"Mouse y: {pygame.mouse.get_pos()[1]}","", 30, (0,0,0), 430, 30, self.s)
+        draw_text(storage_text, "", 24, (0, 0, 0), 915, 30, self.s)
         # network state
+        self._draw_button_bg(self.s, self.wlan_rect, self.wlan_rect.collidepoint(mouse_pos))
         if self.net.check_connection():
             self.object_areas.append(blit_image("wlan_connected.png", self.s, self.w-55, 5, 40, 40)) 
         else:
@@ -107,10 +185,24 @@ class draw_hud(object):
         else:
             usb_state = self.pic_usb_connected  
         self.s.blit(usb_state, (self.w-165, 5))
+        self._draw_button_bg(
+            self.s, self.shutdown_rect, self.shutdown_rect.collidepoint(mouse_pos),
+            hover_color=(255, 215, 200), hover_border=(255, 80, 50))
         self.s.blit(self.pic_shutdown, (10, 5))
-        pygame.draw.rect(self.s, (220, 210, 190), self.settings_rect)
+        self._draw_button_bg(
+            self.s, self.settings_rect, self.settings_rect.collidepoint(mouse_pos),
+            base_color=(220, 210, 190), base_border=(170, 160, 140))
         self.s.blit(self.pic_settings, (60, 5))
         draw_text("Einstellungen", "", 22, (0, 0, 0), 108, 12, self.s)
+        help_active = self.help_open or self.help_rect.collidepoint(mouse_pos)
+        self._draw_button_bg(
+            self.s, self.help_rect, help_active,
+            base_color=(220, 210, 190), base_border=(170, 160, 140))
+        help_font = pygame.font.SysFont("", 32)
+        help_surf = help_font.render("?", 1, (0, 0, 0))
+        self.s.blit(help_surf, (
+            self.help_rect.x + (self.help_rect.width - help_surf.get_width()) // 2,
+            self.help_rect.y + (self.help_rect.height - help_surf.get_height()) // 2))
         #self.s.convert_alpha()
         self.screen.blit(self.s, (0,0))    # (0,0) are the top-left coordinates
         if time.monotonic() < self.wifi_until:
@@ -120,6 +212,11 @@ class draw_hud(object):
             pygame.draw.rect(self.screen, (254, 245, 223), notice, 2)
             draw_text(self.wifi_text[:70], "", 28, (255, 255, 255),
                       notice.x + 20, notice.y + 20, self.screen)
+        if self.help_open:
+            self._draw_help_window(mouse_pos)
+        else:
+            self.help_panel_rect = None
+            self.help_close_rect = None
 
              
 class show(object):
@@ -221,12 +318,23 @@ class show(object):
             # load picture
             if self.picture is None or self.picture_path != picture:
                 self.logger.info("SHOW: load pic " + str(picture))
-                self.picture = pygame.image.load(picture)
+                try:
+                    self.picture = pygame.image.load(picture)
+                except Exception as exc:
+                    self.logger.warning(f"SHOW: pygame.image.load failed ({exc}); using Pillow fallback")
+                    with Image.open(picture) as pil_img:
+                        rgb_img = pil_img.convert("RGB")
+                        self.picture = pygame.image.fromstring(
+                            rgb_img.tobytes(), rgb_img.size, rgb_img.mode)
                 self.picture_path = picture
                 self.pic_size = self.picture.get_rect().size
+                if self.pic_size[1] <= 0 or h <= 0:
+                    raise ValueError(f"Invalid picture or screen size: {self.pic_size}, h={h}")
                 self.pic_format = self.pic_size[0]/self.pic_size[1]
                 self.logger.debug(f"pic size: {self.pic_size}")
-                self.picture = pygame.transform.scale(self.picture, (int(h/100*70*self.pic_format),int(h/100*70)))
+                target_h = max(1, int(h/100*70))
+                target_w = max(1, int(target_h*self.pic_format))
+                self.picture = pygame.transform.scale(self.picture, (target_w, target_h))
                 self.pic_size = self.picture.get_rect().size
             font2 = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), 100)
             screen.fill((0,0,0))
