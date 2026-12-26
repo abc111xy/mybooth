@@ -1,7 +1,6 @@
 """Mouse-driven settings and FTP server panel for the settings screen."""
 
 import json
-import math
 from pathlib import Path
 
 import pygame
@@ -11,10 +10,79 @@ from mybooth.utils import write_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FONT_DIR = BASE_DIR / 'fonts'
-WHITE = (255, 255, 255)
-GREY = (190, 190, 190)
-DARK = (24, 24, 24)
-RED = (220, 90, 90)
+
+BG = (16, 18, 24)
+PANEL = (26, 29, 36)
+ROW_A = (32, 36, 44)
+ROW_B = (38, 42, 52)
+ROW_EDIT = (56, 52, 36)
+BORDER = (58, 65, 82)
+WHITE = (242, 244, 248)
+GREY = (166, 174, 190)
+ACCENT = (255, 206, 102)
+GREEN = (102, 206, 132)
+RED = (224, 92, 82)
+BTN = (48, 54, 68)
+BTN_ACTIVE = (66, 74, 92)
+
+CATEGORIES = (
+    ('general', 'Grundeinstellungen'),
+    ('overlay', 'Overlay'),
+    ('camera', 'Kamera'),
+    ('ftp', 'FTP'),
+)
+
+CATEGORY_KEYS = {
+    'general': (
+        'debug_mode',
+        'start_fullscreen',
+        'demo_mode',
+        'wait_seconds_before_capture',
+        'pic_save_filename_as_nr',
+        'show_picture_index',
+        'path_to_pics',
+        'net_check_url',
+        'net_check_timeout',
+        'job_timeout',
+    ),
+    'overlay': (
+        'image_logo',
+        'image_logo_x',
+        'image_logo_y',
+        'image_text',
+        'image_text_font',
+        'image_text_font_size',
+        'image_text_color',
+        'image_text_x',
+        'image_text_y',
+    ),
+    'camera': (
+        'focus_enabled',
+        'preview_fps',
+        'focus_timeout',
+    ),
+    'ftp': (
+        'ftp_server',
+        'ftp_user',
+        'ftp_pwd',
+        'ftp_retention_enabled',
+        'ftp_retention_days',
+        'ftp_timeout',
+        'startup_cleanup_timeout',
+        'upload_timeout',
+        'ftp_upload_path',
+        'ftp_download_base_url',
+    ),
+}
+
+_KNOWN_KEYS = frozenset(k for keys in CATEGORY_KEYS.values() for k in keys)
+
+
+def _draw_rounded_rect(surface, color, rect, width=0, radius=8):
+    try:
+        pygame.draw.rect(surface, color, rect, width, border_radius=radius)
+    except TypeError:
+        pygame.draw.rect(surface, color, rect, width)
 
 
 def format_bytes(value):
@@ -31,12 +99,14 @@ def format_bytes(value):
 
 
 class SettingsView:
-    """Draw and handle the settings screen without blocking network I/O."""
+    """Draw and handle the categorized settings screen without blocking network I/O."""
 
     def __init__(self, config, config_path='config.json'):
         self.config = config
         self.config_path = config_path
+        self.active_category = 'general'
         self.rows = []
+        self.category_rects = {}
         self.editing_key = None
         self.edit_text = ''
         self.last_changed_key = ''
@@ -63,12 +133,9 @@ class SettingsView:
         self.scroll = 0
 
     def _font(self, size):
+        size = max(12, int(size))
         if size not in self._fonts:
-            try:
-                self._fonts[size] = pygame.font.Font(
-                    str(FONT_DIR / 'Amatic-Bold.ttf'), size)
-            except Exception:
-                self._fonts[size] = pygame.font.SysFont('', size)
+            self._fonts[size] = pygame.font.SysFont('', size)
         return self._fonts[size]
 
     @staticmethod
@@ -83,7 +150,15 @@ class SettingsView:
                 height = pygame.display.Info().current_h
             return width, height
 
-    def _text(self, screen, text, x, y, size=24, color=WHITE, max_width=None):
+    def _keys_for_category(self, category):
+        ordered = [k for k in CATEGORY_KEYS.get(category, ()) if k in self.config]
+        if category == 'general':
+            for key in self.config.keys():
+                if key not in _KNOWN_KEYS:
+                    ordered.append(key)
+        return ordered
+
+    def _text(self, screen, text, x, y, size=22, color=WHITE, max_width=None):
         font = self._font(size)
         value = str(text)
         if max_width is not None:
@@ -95,63 +170,114 @@ class SettingsView:
         screen.blit(rendered, (int(x), int(y)))
         return rendered
 
-    def _button(self, screen, rect, label, color, font_size=24):
-        pygame.draw.rect(screen, color, rect)
+    def _button(self, screen, rect, label, color, font_size=22, border=None, text_color=WHITE):
+        _draw_rounded_rect(screen, color, rect, radius=8)
+        if border is not None:
+            _draw_rounded_rect(screen, border, rect, 1, radius=8)
         font = self._font(font_size)
-        rendered = font.render(label, True, WHITE)
-        if rendered.get_width() > rect.width - 12:
-            rendered = font.render(label[:12] + '...', True, WHITE)
-        screen.blit(rendered, (rect.x + max(6, (rect.width - rendered.get_width()) // 2),
-                               rect.y + max(2, (rect.height - rendered.get_height()) // 2)))
+        rendered = font.render(label, True, text_color)
+        if rendered.get_width() > rect.width - 14:
+            rendered = font.render(label[:14] + '...', True, text_color)
+        screen.blit(
+            rendered,
+            (rect.x + max(6, (rect.width - rendered.get_width()) // 2),
+             rect.y + max(2, (rect.height - rendered.get_height()) // 2)),
+        )
 
-    def _draw_ftp_panel(self, screen, x, y, width, height, info, status, busy):
-        panel = pygame.Rect(x, y, width, height)
-        pygame.draw.rect(screen, DARK, panel)
-        pygame.draw.rect(screen, (80, 80, 80), panel, 2)
-        self._text(screen, 'FTP-Server', x + 18, y + 16, 44)
-        self._text(screen, 'Server: ' + str(self.config.get('ftp_server', '')),
-                   x + 18, y + 72, 26, max_width=width - 36)
+    def _draw_sidebar(self, screen, x, y, width, height, mouse_pos):
+        sidebar = pygame.Rect(x, y, width, height)
+        _draw_rounded_rect(screen, PANEL, sidebar, radius=12)
+        _draw_rounded_rect(screen, BORDER, sidebar, 1, radius=12)
+
+        self._text(screen, 'Bereiche', x + 18, y + 18, 22, GREY)
+        self.category_rects = {}
+        btn_y = y + 52
+        btn_h = 52
+        gap = 10
+        for cat_id, label in CATEGORIES:
+            rect = pygame.Rect(x + 14, btn_y, width - 28, btn_h)
+            is_active = self.active_category == cat_id
+            hovered = rect.collidepoint(mouse_pos)
+            if is_active:
+                bg = (52, 58, 72)
+                border = ACCENT
+                fg = ACCENT
+            elif hovered:
+                bg = (42, 47, 58)
+                border = (110, 118, 138)
+                fg = WHITE
+            else:
+                bg = (34, 38, 46)
+                border = (52, 58, 72)
+                fg = WHITE
+            _draw_rounded_rect(screen, bg, rect, radius=8)
+            _draw_rounded_rect(screen, border, rect, 2 if is_active else 1, radius=8)
+            if is_active:
+                indicator = pygame.Rect(rect.x + 6, rect.y + 10, 4, rect.height - 20)
+                _draw_rounded_rect(screen, ACCENT, indicator, radius=2)
+
+            count = len(self._keys_for_category(cat_id))
+            label_surf = self._font(23).render(label, True, fg)
+            screen.blit(label_surf, (rect.x + 20, rect.y + (rect.height - label_surf.get_height()) // 2))
+            count_surf = self._font(19).render(str(count), True, GREY)
+            screen.blit(count_surf, (rect.right - count_surf.get_width() - 14,
+                                     rect.y + (rect.height - count_surf.get_height()) // 2))
+            self.category_rects[cat_id] = rect
+            btn_y += btn_h + gap
+
+        hint_y = y + height - 76
+        if hint_y > btn_y + 10:
+            pygame.draw.line(screen, BORDER, (x + 16, hint_y - 12), (x + width - 16, hint_y - 12), 1)
+            self._text(screen, 'Ein/Aus: klicken', x + 18, hint_y, 18, GREY)
+            self._text(screen, 'Zahlen: - / + oder tippen', x + 18, hint_y + 22, 18, GREY)
+            self._text(screen, 'Text: klicken & Enter', x + 18, hint_y + 44, 18, GREY)
+
+    def _draw_ftp_card(self, screen, x, y, width, info, status, busy):
+        card_h = 152
+        card = pygame.Rect(x, y, width, card_h)
+        _draw_rounded_rect(screen, PANEL, card, radius=12)
+        _draw_rounded_rect(screen, BORDER, card, 1, radius=12)
+
+        self._text(screen, 'FTP-Server Status', x + 18, y + 14, 24, ACCENT)
+        server_text = 'Server: ' + (str(self.config.get('ftp_server', '')) or '-')
         upload_path = self.config.get('ftp_upload_path', '') or '/'
-        self._text(screen, 'Verzeichnis: ' + str(upload_path),
-                   x + 18, y + 108, 24, GREY, max_width=width - 36)
+        self._text(screen, server_text + '   |   Pfad: ' + str(upload_path),
+                   x + 18, y + 46, 20, GREY, max_width=width - 260)
 
-        info_y = y + 162
         if info is None:
-            lines = ['Lade Serverdaten ...'] if busy else ['Keine Serverdaten']
+            summary = 'Lade Serverdaten ...' if busy else 'Keine Serverdaten'
+            summary_color = GREY
         elif info.get('error'):
-            lines = ['FTP-Fehler:', str(info['error'])]
+            summary = 'FTP-Fehler: ' + str(info['error'])
+            summary_color = RED
         else:
-            lines = [
-                f"Dateien: {info.get('file_count', 0)}",
-                f"Bilder: {info.get('image_count', 0)}",
-            ]
             used = format_bytes(info.get('used_bytes'))
             if not info.get('size_complete', True) and info.get('used_bytes') is not None:
                 used = 'mind. ' + used
-            lines.append('Belegt: ' + used)
-            lines.append('Summe der Dateigrößen')
+            summary = (f"Dateien: {info.get('file_count', 0)}   |   "
+                       f"Bilder: {info.get('image_count', 0)}   |   "
+                       f"Belegt: {used}")
+            summary_color = WHITE
 
-        for index, line in enumerate(lines):
-            self._text(screen, line, x + 18, info_y + index * 38, 30,
-                       RED if info and info.get('error') else WHITE,
-                       max_width=width - 36)
-
+        self._text(screen, summary, x + 18, y + 78, 22, summary_color, max_width=width - 260)
         message = self.error or status
-        message_color = RED if self.error else GREY
-        self._text(screen, message, x + 18, y + height - 245, 24,
-                   message_color, max_width=width - 36)
-        self._refresh_rect = pygame.Rect(x + 18, y + height - 190,
-                                         width - 36, 46)
-        self._delete_rect = pygame.Rect(x + 18, y + height - 132,
-                                        width - 36, 80)
-        self._button(screen, self._refresh_rect, 'Aktualisieren', (75, 75, 75), 28)
-        delete_label = 'Bitte warten ...' if busy else 'Alle Server-Bilder löschen'
-        self._button(screen, self._delete_rect, delete_label, (145, 40, 40), 28)
+        if message:
+            self._text(screen, message, x + 18, y + 112, 19,
+                       RED if self.error else GREY, max_width=width - 260)
+
+        btn_w = min(220, max(160, width // 4))
+        btn_x = x + width - btn_w - 16
+        self._refresh_rect = pygame.Rect(btn_x, y + 20, btn_w, 44)
+        self._delete_rect = pygame.Rect(btn_x, y + 80, btn_w, 48)
+        self._button(screen, self._refresh_rect, 'Aktualisieren', BTN, 21, border=BORDER)
+        delete_label = 'Bitte warten ...' if busy else 'Alle Bilder löschen'
+        self._button(screen, self._delete_rect, delete_label, (148, 44, 44), 21, border=RED)
+        return card_h
 
     def _draw_scrollbar(self, screen, x, y, width, height, total_height):
-        arrow_h = 28
+        arrow_h = 26
         track_x = x + width - 22
-        track_w = 20
+        track_w = 18
         self._scroll_up_rect = pygame.Rect(track_x, y, track_w, arrow_h)
         self._scroll_down_rect = pygame.Rect(track_x, y + height - arrow_h, track_w, arrow_h)
         inner_y = y + arrow_h + 4
@@ -161,54 +287,56 @@ class SettingsView:
         can_up = self.scroll > 0
         can_down = self.scroll < self._max_scroll
 
-        pygame.draw.rect(screen, (36, 36, 40), self._scroll_track_rect)
-        pygame.draw.rect(screen, (75, 75, 82), self._scroll_track_rect, 1)
+        _draw_rounded_rect(screen, (30, 34, 42), self._scroll_track_rect, radius=6)
+        _draw_rounded_rect(screen, BORDER, self._scroll_track_rect, 1, radius=6)
 
-        thumb_h = max(36, int(inner_h * (height / max(1, total_height))))
+        thumb_h = max(32, int(inner_h * (height / max(1, total_height))))
         thumb_h = min(inner_h, thumb_h)
         ratio = self.scroll / self._max_scroll if self._max_scroll > 0 else 0
         thumb_y = inner_y + int((inner_h - thumb_h) * ratio)
         self._scroll_thumb_rect = pygame.Rect(track_x + 2, thumb_y, track_w - 4, thumb_h)
-        pygame.draw.rect(screen, (190, 185, 170), self._scroll_thumb_rect)
+        _draw_rounded_rect(screen, (148, 156, 174), self._scroll_thumb_rect, radius=5)
 
         for rect, enabled, direction in (
             (self._scroll_up_rect, can_up, -1),
             (self._scroll_down_rect, can_down, 1),
         ):
-            bg = (68, 68, 74) if enabled else (34, 34, 38)
-            fg = (255, 225, 130) if enabled else (95, 95, 100)
-            pygame.draw.rect(screen, bg, rect)
-            pygame.draw.rect(screen, (95, 95, 105), rect, 1)
+            bg = BTN if enabled else (28, 30, 38)
+            fg = ACCENT if enabled else (85, 90, 102)
+            _draw_rounded_rect(screen, bg, rect, radius=5)
+            _draw_rounded_rect(screen, BORDER, rect, 1, radius=5)
             cx = rect.x + rect.width // 2
             cy = rect.y + rect.height // 2
             if direction < 0:
-                pts = [(cx, cy - 5), (cx - 6, cy + 4), (cx + 6, cy + 4)]
+                pts = [(cx, cy - 4), (cx - 5, cy + 4), (cx + 5, cy + 4)]
             else:
-                pts = [(cx, cy + 5), (cx - 6, cy - 4), (cx + 6, cy - 4)]
+                pts = [(cx, cy + 4), (cx - 5, cy - 4), (cx + 5, cy - 4)]
             pygame.draw.polygon(screen, fg, pts)
 
     def _draw_settings_rows(self, screen, x, y, width, height):
-        keys = list(self.config.keys())
+        keys = self._keys_for_category(self.active_category)
         self.rows = []
         self._scroll_up_rect = None
         self._scroll_down_rect = None
         self._scroll_track_rect = None
         self._scroll_thumb_rect = None
+
         if not keys:
-            self._text(screen, 'Keine Einstellungen vorhanden', x, y, 32)
+            self._text(screen, 'Keine Einstellungen in diesem Bereich', x + 16, y + 16, 24, GREY)
+            self._max_scroll = 0
             return
-        columns = 2 if width >= 1000 else 1
-        rows_per_column = max(1, math.ceil(len(keys) / columns))
+
         available = max(1, height)
-        row_height = max(46, min(58, available // max(1, min(rows_per_column, 12))))
-        total_height = row_height * rows_per_column
+        row_height = 50
+        row_gap = 6
+        step = row_height + row_gap
+        total_height = len(keys) * step - row_gap
         self._max_scroll = max(0, total_height - available)
         self.scroll = max(0, min(self.scroll, self._max_scroll))
 
         has_scrollbar = self._max_scroll > 0
         list_width = width - 30 if has_scrollbar else width
-        column_width = list_width // columns
-        font_size = max(28, min(34, int(row_height * 0.64)))
+        font_size = 22
 
         prev_clip = screen.get_clip() if hasattr(screen, 'get_clip') and hasattr(screen, 'set_clip') else None
         if hasattr(screen, 'set_clip'):
@@ -216,54 +344,81 @@ class SettingsView:
 
         try:
             for index, key in enumerate(keys):
-                column = index // rows_per_column
-                row = index % rows_per_column
-                row_x = x + column * column_width
-                row_y = y + row * row_height - self.scroll
+                row_y = y + index * step - self.scroll
                 if row_y + row_height <= y or row_y >= y + available:
                     continue
-                row_rect = pygame.Rect(row_x + 4, row_y + 2,
-                                       column_width - 8, row_height - 4)
+                row_rect = pygame.Rect(x, row_y, list_width, row_height)
                 value = self.config[key]
-                is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
-                key_width = int(column_width * 0.44)
-                value_x = row_x + key_width + 8
-                right = row_x + column_width - 12
+                is_bool = isinstance(value, bool)
+                is_number = isinstance(value, (int, float)) and not is_bool
+                is_editing = self.editing_key == key
+
+                key_width = min(340, int(list_width * 0.44))
+                value_x = x + key_width + 12
+                right = x + list_width - 12
                 minus_rect = None
                 plus_rect = None
                 if is_number:
-                    plus_rect = pygame.Rect(right - 42, row_y + 5, 42, row_height - 10)
-                    minus_rect = pygame.Rect(right - 90, row_y + 5, 42, row_height - 10)
-                    value_right = right - 100
+                    plus_rect = pygame.Rect(right - 40, row_y + 7, 40, row_height - 14)
+                    minus_rect = pygame.Rect(right - 86, row_y + 7, 40, row_height - 14)
+                    value_right = minus_rect.x - 10
                 else:
                     value_right = right
-                value_rect = pygame.Rect(value_x, row_y + 5,
-                                         max(20, value_right - value_x), row_height - 10)
-                background = (55, 55, 40) if self.editing_key == key else (
-                    (38, 38, 38) if index % 2 else (31, 31, 31))
-                pygame.draw.rect(screen, background, row_rect)
-                self._text(screen, key, row_x + 12,
-                           row_y + max(2, (row_height - font_size) // 2), font_size,
-                           max_width=key_width - 18)
+                value_rect = pygame.Rect(value_x, row_y + 7,
+                                         max(30, value_right - value_x), row_height - 14)
 
-                if self.editing_key == key:
+                background = ROW_EDIT if is_editing else (ROW_B if index % 2 else ROW_A)
+                _draw_rounded_rect(screen, background, row_rect, radius=8)
+                _draw_rounded_rect(screen, ACCENT if is_editing else BORDER, row_rect,
+                                   2 if is_editing else 1, radius=8)
+
+                key_surf = self._font(font_size).render(key, True, WHITE)
+                screen.blit(key_surf, (x + 14, row_y + (row_height - key_surf.get_height()) // 2))
+
+                if is_editing:
                     shown = self.edit_text + '_'
+                    val_color = ACCENT
                 elif key == 'ftp_pwd':
                     shown = '********'
-                elif isinstance(value, bool):
+                    val_color = GREY
+                elif is_bool:
                     shown = 'Ein' if value else 'Aus'
+                    val_color = GREEN if value else GREY
                 elif isinstance(value, (dict, list)):
                     shown = json.dumps(value, ensure_ascii=False)
+                    val_color = WHITE
                 else:
                     shown = str(value)
-                value_color = (120, 220, 120) if isinstance(value, bool) and value else WHITE
-                self._text(screen, shown, value_x + 6,
-                           row_y + max(2, (row_height - font_size) // 2), font_size,
-                           value_color, max_width=value_rect.width - 12)
+                    val_color = WHITE
+
+                if is_bool:
+                    pill_w = 78
+                    pill_rect = pygame.Rect(value_x, row_y + 9, pill_w, row_height - 18)
+                    _draw_rounded_rect(
+                        screen, (36, 78, 52) if value else (58, 60, 68),
+                        pill_rect, radius=14)
+                    _draw_rounded_rect(
+                        screen, GREEN if value else BORDER,
+                        pill_rect, 1, radius=14)
+                    lbl = self._font(20).render(shown, True, WHITE if value else GREY)
+                    screen.blit(lbl, (pill_rect.x + (pill_rect.width - lbl.get_width()) // 2,
+                                      pill_rect.y + (pill_rect.height - lbl.get_height()) // 2))
+                else:
+                    if is_editing:
+                        _draw_rounded_rect(screen, (22, 24, 30), value_rect, radius=6)
+                        _draw_rounded_rect(screen, ACCENT, value_rect, 1, radius=6)
+                    self._text(
+                        screen, shown, value_x + 8,
+                        row_y + (row_height - font_size) // 2 + 2,
+                        font_size, val_color, max_width=value_rect.width - 14,
+                    )
+
                 if minus_rect is not None:
-                    self._button(screen, minus_rect, '-', (75, 75, 75), font_size)
-                    self._button(screen, plus_rect, '+', (75, 75, 75), font_size)
-                visible_rect = row_rect.clip(pygame.Rect(x, y, list_width, available)) if hasattr(row_rect, 'clip') else row_rect
+                    self._button(screen, minus_rect, '-', BTN, 24, border=BORDER)
+                    self._button(screen, plus_rect, '+', BTN, 24, border=BORDER)
+
+                visible_rect = (row_rect.clip(pygame.Rect(x, y, list_width, available))
+                                if hasattr(row_rect, 'clip') else row_rect)
                 self.rows.append({
                     'key': key,
                     'rect': visible_rect,
@@ -279,44 +434,64 @@ class SettingsView:
             self._draw_scrollbar(screen, x, y, width, available, total_height)
 
     def _draw_confirmation(self, screen, width, height):
-        overlay = pygame.Rect(width // 2 - 330, height // 2 - 135, 660, 270)
-        pygame.draw.rect(screen, (75, 20, 20), overlay)
-        pygame.draw.rect(screen, RED, overlay, 3)
+        overlay_w = min(620, width - 40)
+        overlay_h = 250
+        overlay = pygame.Rect((width - overlay_w) // 2, (height - overlay_h) // 2,
+                              overlay_w, overlay_h)
+        _draw_rounded_rect(screen, (10, 10, 14), overlay.move(0, 6), radius=12)
+        _draw_rounded_rect(screen, (58, 22, 24), overlay, radius=12)
+        _draw_rounded_rect(screen, RED, overlay, 2, radius=12)
         self._text(screen, 'Wirklich alle Server-Bilder löschen?',
-                   overlay.x + 25, overlay.y + 28, 40, max_width=overlay.width - 50)
+                   overlay.x + 26, overlay.y + 32, 30, WHITE, max_width=overlay.width - 52)
         self._text(screen, 'Dies kann nicht rückgängig gemacht werden.',
-                   overlay.x + 25, overlay.y + 88, 28, max_width=overlay.width - 50)
-        self._confirm_yes_rect = pygame.Rect(overlay.x + 35, overlay.y + 175,
-                                              270, 65)
-        self._confirm_no_rect = pygame.Rect(overlay.x + 355, overlay.y + 175,
-                                             270, 65)
-        self._button(screen, self._confirm_yes_rect, 'Wirklich löschen', (145, 40, 40), 30)
-        self._button(screen, self._confirm_no_rect, 'Abbrechen', (75, 75, 75), 30)
+                   overlay.x + 26, overlay.y + 84, 22, GREY, max_width=overlay.width - 52)
+        btn_w = (overlay.width - 78) // 2
+        self._confirm_yes_rect = pygame.Rect(overlay.x + 26, overlay.y + 162, btn_w, 56)
+        self._confirm_no_rect = pygame.Rect(overlay.x + 52 + btn_w, overlay.y + 162, btn_w, 56)
+        self._button(screen, self._confirm_yes_rect, 'Wirklich löschen', (168, 46, 46), 24, border=RED)
+        self._button(screen, self._confirm_no_rect, 'Abbrechen', BTN, 24, border=BORDER)
 
     def draw(self, screen, ftp_info=None, status='', busy=False):
         width, height = self._screen_size(screen)
-        screen.fill((12, 12, 12))
-        self._text(screen, 'Einstellungen', 30, 20, 64)
-        self._back_rect = pygame.Rect(width - 180, 25, 150, 55)
-        self._button(screen, self._back_rect, 'Zurück', (75, 75, 75), 30)
+        mouse_pos = pygame.mouse.get_pos()
+        screen.fill(BG)
 
-        left_width = min(410, max(300, width // 4))
-        left_x = 30
-        panel_y = 115
-        panel_height = height - 145
-        self._draw_ftp_panel(screen, left_x, panel_y, left_width, panel_height,
-                             ftp_info, status, busy)
-        right_x = left_x + left_width + 30
-        right_width = width - right_x - 30
-        self._text(screen, 'Ein/Aus: klicken | Zahlen: -/+ | Text: klicken und tippen', right_x, 86, 26, GREY, max_width=right_width)
-        rows_height = height - 155
-        self._draw_settings_rows(screen, right_x, 122, right_width, rows_height)
-        if self._max_scroll > 0:
-            if self.scroll < self._max_scroll:
-                hint = '▼ Weiter nach unten scrollen (Mausrad oder Leiste rechts)'
-            else:
-                hint = '▲ Weiter nach oben scrollen (Mausrad oder Leiste rechts)'
-            self._text(screen, hint, right_x, height - 28, 22, (255, 220, 125), max_width=right_width)
+        # Top header bar
+        self._text(screen, 'Einstellungen', 28, 22, 38, WHITE)
+        self._back_rect = pygame.Rect(width - 170, 18, 142, 46)
+        self._button(screen, self._back_rect, 'Zurück', BTN, 23, border=BORDER)
+        pygame.draw.line(screen, BORDER, (28, 76), (width - 28, 76), 1)
+
+        # Left category sidebar
+        sidebar_x = 28
+        content_y = 94
+        content_h = height - content_y - 24
+        sidebar_w = min(280, max(200, width // 4))
+        self._draw_sidebar(screen, sidebar_x, content_y, sidebar_w, content_h, mouse_pos)
+
+        # Right content panel
+        right_x = sidebar_x + sidebar_w + 24
+        right_w = max(200, width - right_x - 28)
+
+        cat_label = dict(CATEGORIES).get(self.active_category, 'Einstellungen')
+        self._text(screen, cat_label, right_x, content_y + 2, 28, ACCENT)
+        if self.error and self.active_category != 'ftp':
+            self._text(screen, self.error, right_x + 220, content_y + 8, 20, RED,
+                       max_width=right_w - 220)
+
+        rows_y = content_y + 42
+        rows_h = content_h - 42
+
+        if self.active_category == 'ftp':
+            card_h = self._draw_ftp_card(screen, right_x, rows_y, right_w, ftp_info, status, busy)
+            rows_y += card_h + 16
+            rows_h = max(60, rows_h - card_h - 16)
+        else:
+            self._refresh_rect = None
+            self._delete_rect = None
+
+        self._draw_settings_rows(screen, right_x, rows_y, right_w, rows_h)
+
         if self.confirm_delete:
             self._draw_confirmation(screen, width, height)
 
@@ -392,6 +567,15 @@ class SettingsView:
                 return 'delete_all'
             self.confirm_delete = False
             return True
+        for cat_id, rect in self.category_rects.items():
+            if rect.collidepoint(position):
+                if self.active_category != cat_id:
+                    self.active_category = cat_id
+                    self.scroll = 0
+                    self.error = ''
+                    self.editing_key = None
+                    self.edit_text = ''
+                return True
         if self._refresh_rect is not None and self._refresh_rect.collidepoint(position):
             return 'refresh'
         if self._delete_rect is not None and self._delete_rect.collidepoint(position):
@@ -436,7 +620,8 @@ class SettingsView:
                 return 'back'
             self.editing_key = None
             self.edit_text = ''
-            return True
+            # Allow clicking directly on another category or row
+            return self._handle_click(position) or True
         if event.type == getattr(pygame, 'TEXTINPUT', -1):
             self.edit_text += getattr(event, 'text', '')
             return True
@@ -452,9 +637,11 @@ class SettingsView:
         if event.key == pygame.K_BACKSPACE:
             self.edit_text = self.edit_text[:-1]
             return True
-        character = getattr(event, 'unicode', '')
-        if character and character.isprintable():
-            self.edit_text += character
+        # Only fall back to KEYDOWN.unicode on Pygame 1.x (Pygame 2 emits TEXTINPUT).
+        if not hasattr(pygame, 'TEXTINPUT'):
+            character = getattr(event, 'unicode', '')
+            if character and character.isprintable():
+                self.edit_text += character
         return True
 
     def handle_event(self, event):

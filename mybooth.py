@@ -168,7 +168,11 @@ try:
             if event.type == pygame.MOUSEBUTTONUP:
                 # if the left button is released
                 if event.button == 1:
-                    if set_debug and sm.active_state != "settings":
+                    if (set_debug or sm.active_state == "init") and sm.active_state != "settings":
+                        usb_clicked = (
+                            hud.usb_rect.collidepoint(event.pos) or
+                            (hud.usb_pill_rect is not None and hud.usb_pill_rect.collidepoint(event.pos))
+                        )
                         if hud.shutdown_rect.collidepoint(event.pos):
                             hud.close_help()
                             hud.close_usb()
@@ -183,10 +187,12 @@ try:
                         if hud.help_rect.collidepoint(event.pos):
                             hud.toggle_help()
                             continue
-                        if hud.usb_rect.collidepoint(event.pos):
+                        if usb_clicked:
                             hud.toggle_usb()
                             continue
                         if hud.wlan_rect.collidepoint(event.pos):
+                            hud.close_help()
+                            hud.close_usb()
                             hud.show_wifi()
                             continue
                         if hud.help_open:
