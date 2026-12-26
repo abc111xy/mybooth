@@ -10,6 +10,9 @@ from mybooth.utils import write_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FONT_DIR = BASE_DIR / 'fonts'
+IMAGE_DIR = BASE_DIR / 'images'
+FONT_EXTENSIONS = frozenset({'.ttf', '.otf'})
+LOGO_EXTENSIONS = frozenset({'.png', '.jpg', '.jpeg', '.bmp', '.webp', '.gif'})
 
 BG = (16, 18, 24)
 PANEL = (26, 29, 36)
@@ -75,7 +78,74 @@ CATEGORY_KEYS = {
     ),
 }
 
+KEY_LABELS = {
+    # Grundeinstellungen
+    'debug_mode': 'Debug-Modus',
+    'start_fullscreen': 'Vollbild beim Start',
+    'demo_mode': 'Demo-Modus',
+    'wait_seconds_before_capture': 'Countdown-Dauer (Sek.)',
+    'pic_save_filename_as_nr': 'Dateiname als Nummer',
+    'show_picture_index': 'Bildnummer anzeigen',
+    'path_to_pics': 'Speicherpfad (Bilder)',
+    'net_check_url': 'Netzwerk-Prüf-URL',
+    'net_check_timeout': 'Netzwerk-Timeout (Sek.)',
+    'job_timeout': 'Aufgaben-Timeout (Sek.)',
+    # Overlay
+    'image_logo': 'Logo-Bild',
+    'image_logo_x': 'Logo Position X',
+    'image_logo_y': 'Logo Position Y',
+    'image_text': 'Overlay-Text',
+    'image_text_font': 'Schriftart',
+    'image_text_font_size': 'Schriftgröße',
+    'image_text_color': 'Textfarbe (RGBA)',
+    'image_text_x': 'Text Position X',
+    'image_text_y': 'Text Position Y',
+    # Kamera
+    'focus_enabled': 'Autofokus aktiviert',
+    'preview_fps': 'Vorschau-FPS',
+    'focus_timeout': 'Fokus-Timeout (Sek.)',
+    # FTP
+    'ftp_server': 'FTP-Server',
+    'ftp_user': 'Benutzername',
+    'ftp_pwd': 'Passwort',
+    'ftp_retention_enabled': 'Alte Bilder auto. löschen',
+    'ftp_retention_days': 'Aufbewahrung (Tage)',
+    'ftp_timeout': 'FTP-Timeout (Sek.)',
+    'startup_cleanup_timeout': 'Start-Bereinigung Timeout (Sek.)',
+    'upload_timeout': 'Upload-Timeout (Sek.)',
+    'ftp_upload_path': 'Upload-Verzeichnis',
+    'ftp_download_base_url': 'Download-Basis-URL',
+}
+
+DROPDOWN_KEYS = frozenset({'image_text_font', 'image_logo'})
+
 _KNOWN_KEYS = frozenset(k for keys in CATEGORY_KEYS.values() for k in keys)
+
+
+def _list_files(directory, extensions):
+    try:
+        entries = [
+            entry.name for entry in directory.iterdir()
+            if entry.is_file() and entry.suffix.lower() in extensions
+        ]
+        return sorted(entries, key=lambda name: name.lower())
+    except OSError:
+        return []
+
+
+def _parse_color(value):
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return None
+    if not isinstance(value, (list, tuple)) or len(value) < 3:
+        return None
+    try:
+        rgb = [max(0, min(255, int(value[i]))) for i in range(3)]
+    except (TypeError, ValueError):
+        return None
+    return tuple(rgb)
 
 
 def _draw_rounded_rect(surface, color, rect, width=0, radius=8):
@@ -115,6 +185,15 @@ class SettingsView:
         self.scroll = 0
         self._max_scroll = 0
         self._fonts = {}
+        self._preview_fonts = {}
+        self._logo_thumbs = {}
+        self.dropdown_key = None
+        self.dropdown_options = []
+        self.dropdown_rect = None
+        self.dropdown_anchor_rect = None
+        self.dropdown_option_rects = []
+        self.dropdown_scroll = 0
+        self._dropdown_max_scroll = 0
         self._back_rect = None
         self._refresh_rect = None
         self._delete_rect = None
@@ -131,6 +210,64 @@ class SettingsView:
         self.error = ''
         self.confirm_delete = False
         self.scroll = 0
+        self._close_dropdown()
+
+    def _close_dropdown(self):
+        self.dropdown_key = None
+        self.dropdown_options = []
+        self.dropdown_rect = None
+        self.dropdown_anchor_rect = None
+        self.dropdown_option_rects = []
+        self.dropdown_scroll = 0
+        self._dropdown_max_scroll = 0
+
+    @staticmethod
+    def _label_for(key):
+        return KEY_LABELS.get(key, key)
+
+    def _preview_font(self, font_name, size=24):
+        cache_key = (str(font_name), int(size))
+        if cache_key not in self._preview_fonts:
+            try:
+                self._preview_fonts[cache_key] = pygame.font.Font(
+                    str(FONT_DIR / str(font_name)), int(size))
+            except Exception:
+                self._preview_fonts[cache_key] = None
+        return self._preview_fonts[cache_key]
+
+    def _logo_thumb(self, filename, max_w=42, max_h=30):
+        cache_key = (str(filename), max_w, max_h)
+        if cache_key not in self._logo_thumbs:
+            try:
+                raw = pygame.image.load(str(IMAGE_DIR / str(filename)))
+                if pygame.display.get_surface() is not None:
+                    raw = raw.convert_alpha()
+                rw, rh = raw.get_size()
+                if rw > 0 and rh > 0:
+                    ratio = min(max_w / rw, max_h / rh)
+                    tw = max(1, int(rw * ratio))
+                    th = max(1, int(rh * ratio))
+                    self._logo_thumbs[cache_key] = pygame.transform.smoothscale(raw, (tw, th))
+                else:
+                    self._logo_thumbs[cache_key] = None
+            except Exception:
+                self._logo_thumbs[cache_key] = None
+        return self._logo_thumbs[cache_key]
+
+    def _dropdown_options_for(self, key):
+        if key == 'image_text_font':
+            return _list_files(FONT_DIR, FONT_EXTENSIONS)
+        if key == 'image_logo':
+            return _list_files(IMAGE_DIR, LOGO_EXTENSIONS)
+        return []
+
+    @staticmethod
+    def _draw_dropdown_arrow(surface, cx, cy, is_open=False, color=ACCENT):
+        if is_open:
+            pts = [(cx, cy - 4), (cx - 6, cy + 3), (cx + 6, cy + 3)]
+        else:
+            pts = [(cx, cy + 4), (cx - 6, cy - 3), (cx + 6, cy - 3)]
+        pygame.draw.polygon(surface, color, pts)
 
     def _font(self, size):
         size = max(12, int(size))
@@ -352,6 +489,8 @@ class SettingsView:
                 is_bool = isinstance(value, bool)
                 is_number = isinstance(value, (int, float)) and not is_bool
                 is_editing = self.editing_key == key
+                is_dropdown = key in DROPDOWN_KEYS
+                is_dropdown_open = self.dropdown_key == key
 
                 key_width = min(340, int(list_width * 0.44))
                 value_x = x + key_width + 12
@@ -367,13 +506,17 @@ class SettingsView:
                 value_rect = pygame.Rect(value_x, row_y + 7,
                                          max(30, value_right - value_x), row_height - 14)
 
-                background = ROW_EDIT if is_editing else (ROW_B if index % 2 else ROW_A)
+                background = ROW_EDIT if (is_editing or is_dropdown_open) else (ROW_B if index % 2 else ROW_A)
                 _draw_rounded_rect(screen, background, row_rect, radius=8)
-                _draw_rounded_rect(screen, ACCENT if is_editing else BORDER, row_rect,
-                                   2 if is_editing else 1, radius=8)
+                _draw_rounded_rect(screen, ACCENT if (is_editing or is_dropdown_open) else BORDER, row_rect,
+                                   2 if (is_editing or is_dropdown_open) else 1, radius=8)
 
-                key_surf = self._font(font_size).render(key, True, WHITE)
-                screen.blit(key_surf, (x + 14, row_y + (row_height - key_surf.get_height()) // 2))
+                label_text = self._label_for(key)
+                self._text(
+                    screen, label_text, x + 14,
+                    row_y + (row_height - font_size) // 2 + 2,
+                    font_size, WHITE, max_width=key_width - 20,
+                )
 
                 if is_editing:
                     shown = self.edit_text + '_'
@@ -403,6 +546,79 @@ class SettingsView:
                     lbl = self._font(20).render(shown, True, WHITE if value else GREY)
                     screen.blit(lbl, (pill_rect.x + (pill_rect.width - lbl.get_width()) // 2,
                                       pill_rect.y + (pill_rect.height - lbl.get_height()) // 2))
+                elif key == 'image_text_color':
+                    swatch_w = 48
+                    swatch_h = 26
+                    swatch_rect = pygame.Rect(value_rect.right - swatch_w - 6,
+                                              row_y + (row_height - swatch_h) // 2,
+                                              swatch_w, swatch_h)
+                    if is_editing:
+                        _draw_rounded_rect(screen, (22, 24, 30), value_rect, radius=6)
+                        _draw_rounded_rect(screen, ACCENT, value_rect, 1, radius=6)
+                    self._text(
+                        screen, shown, value_x + 8,
+                        row_y + (row_height - font_size) // 2 + 2,
+                        font_size, val_color,
+                        max_width=max(20, value_rect.width - swatch_w - 24),
+                    )
+                    rgb = _parse_color(self.edit_text if is_editing else value)
+                    if rgb is not None:
+                        _draw_rounded_rect(screen, rgb, swatch_rect, radius=5)
+                        _draw_rounded_rect(screen, (220, 224, 232), swatch_rect, 1, radius=5)
+                    else:
+                        _draw_rounded_rect(screen, (40, 40, 48), swatch_rect, radius=5)
+                        _draw_rounded_rect(screen, RED, swatch_rect, 1, radius=5)
+                elif is_dropdown:
+                    _draw_rounded_rect(screen, (22, 24, 30), value_rect, radius=6)
+                    _draw_rounded_rect(screen, ACCENT if is_dropdown_open else BORDER,
+                                       value_rect, 1, radius=6)
+                    arrow_cx = value_rect.right - 16
+                    arrow_cy = value_rect.centery
+                    preview_right = value_rect.right - 34
+
+                    if key == 'image_text_font':
+                        sample_text = str(self.config.get('image_text', '')).strip() or 'Beispiel'
+                        if len(sample_text) > 16:
+                            sample_text = sample_text[:16]
+                        preview_font = self._preview_font(value, 26)
+                        preview_w = 0
+                        if preview_font is not None:
+                            try:
+                                sample_surf = preview_font.render(sample_text, True, ACCENT)
+                                max_pw = max(60, int(value_rect.width * 0.42))
+                                if sample_surf.get_width() > max_pw:
+                                    sample_surf = preview_font.render('Abc 123', True, ACCENT)
+                                sx = preview_right - sample_surf.get_width()
+                                sy = value_rect.y + (value_rect.height - sample_surf.get_height()) // 2
+                                screen.blit(sample_surf, (sx, sy))
+                                preview_w = sample_surf.get_width() + 14
+                            except Exception:
+                                preview_w = 0
+                        self._text(
+                            screen, shown, value_x + 8,
+                            row_y + (row_height - font_size) // 2 + 2,
+                            font_size, val_color,
+                            max_width=max(20, value_rect.width - 46 - preview_w),
+                        )
+                    else:  # image_logo
+                        thumb = self._logo_thumb(value, 42, value_rect.height - 6)
+                        preview_w = 0
+                        if thumb is not None:
+                            tw, th = thumb.get_size()
+                            box_rect = pygame.Rect(preview_right - tw - 6,
+                                                   value_rect.y + (value_rect.height - th - 4) // 2,
+                                                   tw + 6, th + 4)
+                            _draw_rounded_rect(screen, (240, 240, 240), box_rect, radius=4)
+                            screen.blit(thumb, (box_rect.x + 3, box_rect.y + 2))
+                            preview_w = box_rect.width + 12
+                        self._text(
+                            screen, shown, value_x + 8,
+                            row_y + (row_height - font_size) // 2 + 2,
+                            font_size, val_color,
+                            max_width=max(20, value_rect.width - 46 - preview_w),
+                        )
+                    self._draw_dropdown_arrow(screen, arrow_cx, arrow_cy,
+                                              is_open=is_dropdown_open)
                 else:
                     if is_editing:
                         _draw_rounded_rect(screen, (22, 24, 30), value_rect, radius=6)
@@ -426,12 +642,121 @@ class SettingsView:
                     'minus_rect': minus_rect,
                     'plus_rect': plus_rect,
                 })
+                if is_dropdown_open:
+                    self.dropdown_anchor_rect = value_rect.copy()
         finally:
             if hasattr(screen, 'set_clip'):
                 screen.set_clip(prev_clip)
 
         if has_scrollbar:
             self._draw_scrollbar(screen, x, y, width, available, total_height)
+
+    def _draw_dropdown(self, screen, width, height, mouse_pos):
+        if self.dropdown_key is None or self.dropdown_anchor_rect is None:
+            self.dropdown_rect = None
+            self.dropdown_option_rects = []
+            return
+        options = self.dropdown_options
+        anchor = self.dropdown_anchor_rect
+        item_h = 44
+        pad = 6
+        menu_w = max(anchor.width, min(460, width - 60))
+        menu_x = max(20, min(anchor.x, width - menu_w - 20))
+
+        total_h = max(item_h, len(options) * item_h) + pad * 2
+        space_below = height - anchor.bottom - 18
+        space_above = anchor.top - 18
+        if space_below >= min(total_h, 220) or space_below >= space_above:
+            max_h = max(item_h + pad * 2, space_below)
+            menu_h = min(total_h, max_h)
+            menu_y = anchor.bottom + 4
+        else:
+            max_h = max(item_h + pad * 2, space_above)
+            menu_h = min(total_h, max_h)
+            menu_y = anchor.top - menu_h - 4
+
+        menu_rect = pygame.Rect(menu_x, menu_y, menu_w, menu_h)
+        self.dropdown_rect = menu_rect
+        inner_h = menu_h - pad * 2
+        self._dropdown_max_scroll = max(0, len(options) * item_h - inner_h)
+        self.dropdown_scroll = max(0, min(self.dropdown_scroll, self._dropdown_max_scroll))
+
+        _draw_rounded_rect(screen, (8, 10, 14), menu_rect.move(0, 4), radius=10)
+        _draw_rounded_rect(screen, (24, 27, 34), menu_rect, radius=10)
+        _draw_rounded_rect(screen, ACCENT, menu_rect, 2, radius=10)
+
+        self.dropdown_option_rects = []
+        if not options:
+            self._text(screen, 'Keine Dateien gefunden', menu_x + 14, menu_y + 12, 20, GREY)
+            return
+
+        current_value = str(self.config.get(self.dropdown_key, ''))
+        clip_rect = pygame.Rect(menu_x + 2, menu_y + pad, menu_w - 4, inner_h)
+        prev_clip = screen.get_clip() if hasattr(screen, 'get_clip') and hasattr(screen, 'set_clip') else None
+        if hasattr(screen, 'set_clip'):
+            screen.set_clip(clip_rect)
+
+        try:
+            for idx, option in enumerate(options):
+                oy = menu_y + pad + idx * item_h - self.dropdown_scroll
+                if oy + item_h <= clip_rect.top or oy >= clip_rect.bottom:
+                    continue
+                opt_rect = pygame.Rect(menu_x + 6, oy + 2, menu_w - 12, item_h - 4)
+                is_selected = option == current_value
+                is_hovered = opt_rect.collidepoint(mouse_pos)
+                if is_selected:
+                    bg = (58, 54, 38)
+                    border = ACCENT
+                elif is_hovered:
+                    bg = (46, 52, 66)
+                    border = BORDER
+                else:
+                    bg = (30, 34, 42)
+                    border = None
+                _draw_rounded_rect(screen, bg, opt_rect, radius=6)
+                if border is not None:
+                    _draw_rounded_rect(screen, border, opt_rect, 1, radius=6)
+
+                if self.dropdown_key == 'image_text_font':
+                    preview_font = self._preview_font(option, 24)
+                    preview_w = 0
+                    if preview_font is not None:
+                        try:
+                            sample = preview_font.render('Abc 123', True, ACCENT)
+                            sx = opt_rect.right - sample.get_width() - 12
+                            sy = opt_rect.y + (opt_rect.height - sample.get_height()) // 2
+                            screen.blit(sample, (sx, sy))
+                            preview_w = sample.get_width() + 20
+                        except Exception:
+                            preview_w = 0
+                    self._text(
+                        screen, option, opt_rect.x + 12,
+                        opt_rect.y + (opt_rect.height - 20) // 2,
+                        20, ACCENT if is_selected else WHITE,
+                        max_width=max(40, opt_rect.width - 24 - preview_w),
+                    )
+                else:  # image_logo
+                    thumb = self._logo_thumb(option, 42, opt_rect.height - 8)
+                    text_x = opt_rect.x + 10
+                    if thumb is not None:
+                        tw, th = thumb.get_size()
+                        box_rect = pygame.Rect(text_x, opt_rect.y + (opt_rect.height - th - 4) // 2,
+                                               tw + 6, th + 4)
+                        _draw_rounded_rect(screen, (240, 240, 240), box_rect, radius=4)
+                        screen.blit(thumb, (box_rect.x + 3, box_rect.y + 2))
+                        text_x = box_rect.right + 12
+                    self._text(
+                        screen, option, text_x,
+                        opt_rect.y + (opt_rect.height - 20) // 2,
+                        20, ACCENT if is_selected else WHITE,
+                        max_width=max(40, opt_rect.right - text_x - 10),
+                    )
+
+                visible_opt = opt_rect.clip(clip_rect) if hasattr(opt_rect, 'clip') else opt_rect
+                self.dropdown_option_rects.append((option, visible_opt))
+        finally:
+            if hasattr(screen, 'set_clip'):
+                screen.set_clip(prev_clip)
 
     def _draw_confirmation(self, screen, width, height):
         overlay_w = min(620, width - 40)
@@ -491,6 +816,9 @@ class SettingsView:
             self._delete_rect = None
 
         self._draw_settings_rows(screen, right_x, rows_y, right_w, rows_h)
+
+        if self.dropdown_key is not None:
+            self._draw_dropdown(screen, width, height, mouse_pos)
 
         if self.confirm_delete:
             self._draw_confirmation(screen, width, height)
@@ -559,7 +887,16 @@ class SettingsView:
     def _handle_click(self, position):
         if self._back_rect is not None and self._back_rect.collidepoint(position):
             self.confirm_delete = False
+            self._close_dropdown()
             return 'back'
+        if self.dropdown_key is not None:
+            for option, rect in self.dropdown_option_rects:
+                if rect.collidepoint(position):
+                    key = self.dropdown_key
+                    self._close_dropdown()
+                    return 'changed' if self._save(key, option) else True
+            self._close_dropdown()
+            return True
         if self.confirm_delete:
             if (self._confirm_yes_rect is not None and
                     self._confirm_yes_rect.collidepoint(position)):
@@ -575,6 +912,7 @@ class SettingsView:
                     self.error = ''
                     self.editing_key = None
                     self.edit_text = ''
+                    self._close_dropdown()
                 return True
         if self._refresh_rect is not None and self._refresh_rect.collidepoint(position):
             return 'refresh'
@@ -603,6 +941,13 @@ class SettingsView:
             if row['rect'].collidepoint(position):
                 if isinstance(self.config[key], bool):
                     return self._change_value(key)
+                if key in DROPDOWN_KEYS:
+                    self.dropdown_key = key
+                    self.dropdown_options = self._dropdown_options_for(key)
+                    self.dropdown_anchor_rect = row['value_rect'].copy()
+                    self.dropdown_scroll = 0
+                    self.error = ''
+                    return True
                 self._start_edit(key)
                 return True
         return None
@@ -655,9 +1000,16 @@ class SettingsView:
                 position = pygame.mouse.get_pos()
             return self._handle_click(position)
         if event.type == getattr(pygame, 'MOUSEWHEEL', -1):
+            if self.dropdown_key is not None:
+                self.dropdown_scroll = max(
+                    0, min(self._dropdown_max_scroll, self.dropdown_scroll - event.y * 36))
+                return True
             self.scroll = max(0, min(self._max_scroll, self.scroll - event.y * 40))
             return True
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            if self.dropdown_key is not None:
+                self._close_dropdown()
+                return True
             self.confirm_delete = False
             return 'back'
         return None
