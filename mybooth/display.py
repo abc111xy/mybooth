@@ -5,9 +5,9 @@ from pathlib import Path
 import pygame
 from pygame.locals import*
 from PIL import Image
-from mybooth.utils import net_ctl, path_to_usb_drive, get_wifi_ssid
+from mybooth.utils import net_ctl, path_to_usb_drive, get_wifi_ssid, get_usb_drive_info
 from mybooth.camera import cam_ctl
-from mybooth.settings import SettingsView
+from mybooth.settings import SettingsView, format_bytes
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -74,10 +74,15 @@ class draw_hud(object):
         self.shutdown_rect = pygame.Rect(10, 5, 40, 40)
         self.settings_rect = pygame.Rect(60, 5, 190, 40)
         self.help_rect = pygame.Rect(258, 5, 40, 40)
+        self.usb_rect = pygame.Rect(self.w - 165, 5, 40, 40)
         self.wlan_rect = pygame.Rect(self.w - 55, 5, 40, 40)
         self.help_open = False
         self.help_panel_rect = None
         self.help_close_rect = None
+        self.usb_open = False
+        self.usb_info = None
+        self.usb_panel_rect = None
+        self.usb_close_rect = None
         self.wifi_text = ''
         self.wifi_until = 0
         self.help_entries = (
@@ -98,9 +103,50 @@ class draw_hud(object):
 
     def toggle_help(self):
         self.help_open = not self.help_open
+        if self.help_open:
+            self.usb_open = False
 
     def close_help(self):
         self.help_open = False
+
+    def toggle_usb(self):
+        if self.usb_open:
+            self.usb_open = False
+        else:
+            self.usb_info = get_usb_drive_info()
+            self.usb_open = True
+            self.help_open = False
+
+    def close_usb(self):
+        self.usb_open = False
+
+    def _draw_popup_frame(self, title, panel_w, panel_h, mouse_pos):
+        h = pygame.display.Info().current_h
+        panel_x = (self.w - panel_w) // 2
+        panel_y = min(65, max(55, (h - panel_h) // 2))
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_w, panel_h)
+        pygame.draw.rect(self.screen, (28, 28, 32), panel_rect)
+        pygame.draw.rect(self.screen, (254, 245, 223), panel_rect, 2)
+
+        draw_text(title, '', 32, (254, 245, 223),
+                  panel_x + 22, panel_y + 16, self.screen)
+
+        close_rect = pygame.Rect(panel_x + panel_w - 48, panel_y + 12, 34, 34)
+        close_hovered = close_rect.collidepoint(mouse_pos)
+        self._draw_button_bg(
+            self.screen, close_rect, close_hovered,
+            base_color=(65, 65, 72), base_border=(140, 140, 150),
+            hover_color=(220, 85, 70), hover_border=(255, 190, 175))
+        close_font = pygame.font.SysFont('', 28)
+        close_surf = close_font.render('X', 1, (255, 255, 255))
+        self.screen.blit(close_surf, (
+            close_rect.x + (close_rect.width - close_surf.get_width()) // 2,
+            close_rect.y + (close_rect.height - close_surf.get_height()) // 2))
+
+        pygame.draw.line(self.screen, (110, 110, 118),
+                         (panel_x + 20, panel_y + 56),
+                         (panel_x + panel_w - 20, panel_y + 56), 1)
+        return panel_rect, close_rect
 
     def _draw_button_bg(self, surface, rect, hovered, base_color=None,
                         base_border=None, hover_color=(255, 240, 145),
@@ -116,34 +162,13 @@ class draw_hud(object):
                 pygame.draw.rect(surface, base_border, rect, 1)
 
     def _draw_help_window(self, mouse_pos):
-        h = pygame.display.Info().current_h
         panel_w = min(700, self.w - 40)
         row_h = 34
         panel_h = 98 + len(self.help_entries) * row_h
-        panel_x = (self.w - panel_w) // 2
-        panel_y = min(65, max(55, (h - panel_h) // 2))
-        self.help_panel_rect = pygame.Rect(panel_x, panel_y, panel_w, panel_h)
-        pygame.draw.rect(self.screen, (28, 28, 32), self.help_panel_rect)
-        pygame.draw.rect(self.screen, (254, 245, 223), self.help_panel_rect, 2)
-
-        draw_text('Tastenbelegung & Steuerung', '', 32, (254, 245, 223),
-                  panel_x + 22, panel_y + 16, self.screen)
-
-        self.help_close_rect = pygame.Rect(panel_x + panel_w - 48, panel_y + 12, 34, 34)
-        close_hovered = self.help_close_rect.collidepoint(mouse_pos)
-        self._draw_button_bg(
-            self.screen, self.help_close_rect, close_hovered,
-            base_color=(65, 65, 72), base_border=(140, 140, 150),
-            hover_color=(220, 85, 70), hover_border=(255, 190, 175))
-        close_font = pygame.font.SysFont('', 28)
-        close_surf = close_font.render('X', 1, (255, 255, 255))
-        self.screen.blit(close_surf, (
-            self.help_close_rect.x + (self.help_close_rect.width - close_surf.get_width()) // 2,
-            self.help_close_rect.y + (self.help_close_rect.height - close_surf.get_height()) // 2))
-
-        pygame.draw.line(self.screen, (110, 110, 118),
-                         (panel_x + 20, panel_y + 56),
-                         (panel_x + panel_w - 20, panel_y + 56), 1)
+        self.help_panel_rect, self.help_close_rect = self._draw_popup_frame(
+            'Tastenbelegung & Steuerung', panel_w, panel_h, mouse_pos)
+        panel_x = self.help_panel_rect.x
+        panel_y = self.help_panel_rect.y
 
         y = panel_y + 68
         key_col_w = 210
@@ -156,6 +181,53 @@ class draw_hud(object):
 
         draw_text('Klick auf ? oder X schließt dieses Fenster.', '', 20,
                   (180, 180, 185), panel_x + 24, panel_y + panel_h - 28, self.screen)
+
+    def _draw_usb_window(self, mouse_pos):
+        info = self.usb_info or get_usb_drive_info()
+        panel_w = min(560, self.w - 40)
+        panel_h = 260 if info.get('connected') else 175
+        self.usb_panel_rect, self.usb_close_rect = self._draw_popup_frame(
+            'USB-Stick Informationen', panel_w, panel_h, mouse_pos)
+        panel_x = self.usb_panel_rect.x
+        panel_y = self.usb_panel_rect.y
+
+        if not info.get('connected'):
+            draw_text('Kein beschreibbarer USB-Stick verbunden.', '', 26,
+                      (255, 215, 110), panel_x + 24, panel_y + 74, self.screen)
+            draw_text('Bilder werden im internen Speicher abgelegt.', '', 22,
+                      (215, 215, 220), panel_x + 24, panel_y + 112, self.screen)
+            return
+
+        total = info.get('total_bytes')
+        used = info.get('used_bytes')
+        free = info.get('free_bytes')
+        used_text = format_bytes(used)
+        if total and used is not None and total > 0:
+            pct = int(round(used * 100 / total))
+            used_text = f'{used_text} ({pct} %)'
+
+        rows = (
+            ('Stick:', info.get('name', '-')),
+            ('Dateien:', str(info.get('file_count', 0))),
+            ('Speichergröße:', format_bytes(total)),
+            ('Verbrauch:', used_text),
+            ('Frei:', format_bytes(free)),
+        )
+        y = panel_y + 70
+        for label, value in rows:
+            draw_text(label, '', 25, (255, 215, 110), panel_x + 24, y, self.screen)
+            draw_text(value, '', 25, (245, 245, 245), panel_x + 200, y, self.screen)
+            y += 32
+
+        if total and used is not None and total > 0:
+            bar_rect = pygame.Rect(panel_x + 24, panel_y + panel_h - 28, panel_w - 48, 12)
+            pygame.draw.rect(self.screen, (60, 60, 66), bar_rect)
+            fill_w = max(0, min(bar_rect.width, int(bar_rect.width * (used / total))))
+            if fill_w > 0:
+                fill_color = (220, 95, 80) if used / total >= 0.9 else (110, 200, 125)
+                pygame.draw.rect(self.screen, fill_color,
+                                 pygame.Rect(bar_rect.x, bar_rect.y, fill_w, bar_rect.height))
+            pygame.draw.rect(self.screen, (160, 160, 170), bar_rect, 1)
 
     def update(self):
         mouse_pos = pygame.mouse.get_pos()
@@ -180,6 +252,8 @@ class draw_hud(object):
             self.object_areas.append(blit_image("wlan_disconnected.png", self.s, self.w-55, 5, 40, 40))    
         camera_state = self.pic_camera 
         self.s.blit(camera_state, (self.w-110, 5))
+        usb_active = self.usb_open or self.usb_rect.collidepoint(mouse_pos)
+        self._draw_button_bg(self.s, self.usb_rect, usb_active)
         if path_to_usb_drive() == "":
             usb_state = self.pic_usb_disconnected  
         else:
@@ -217,6 +291,11 @@ class draw_hud(object):
         else:
             self.help_panel_rect = None
             self.help_close_rect = None
+        if self.usb_open:
+            self._draw_usb_window(mouse_pos)
+        else:
+            self.usb_panel_rect = None
+            self.usb_close_rect = None
 
              
 class show(object):

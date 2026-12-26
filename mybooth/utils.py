@@ -2,6 +2,7 @@ import logging
 import time
 import os
 import json
+import shutil
 import subprocess
 from threading import Event, Thread
 from urllib.request import Request, urlopen
@@ -54,6 +55,46 @@ def path_to_usb_drive():
             if _is_writable_dir(candidate):
                 return candidate + "/"
     return ""
+
+
+def get_usb_drive_info():
+    """Return connection, file count, and storage usage for the active USB drive."""
+    usb_path = path_to_usb_drive()
+    info = {
+        'connected': False,
+        'path': usb_path,
+        'name': '',
+        'file_count': 0,
+        'total_bytes': None,
+        'used_bytes': None,
+        'free_bytes': None,
+        'error': '',
+    }
+    if not usb_path:
+        return info
+
+    clean_path = os.path.normpath(usb_path)
+    info['connected'] = True
+    info['path'] = clean_path
+    info['name'] = os.path.basename(clean_path) or clean_path
+
+    try:
+        usage = shutil.disk_usage(clean_path)
+        info['total_bytes'] = int(usage.total)
+        info['used_bytes'] = int(usage.used)
+        info['free_bytes'] = int(usage.free)
+    except OSError as exc:
+        info['error'] = str(exc)
+
+    try:
+        file_count = 0
+        for _, _, filenames in os.walk(clean_path):
+            file_count += len(filenames)
+        info['file_count'] = file_count
+    except OSError as exc:
+        if not info['error']:
+            info['error'] = str(exc)
+    return info
         
 
 def get_wifi_ssid():
