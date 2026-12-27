@@ -33,6 +33,38 @@ def blit_image(filename, surface, pos_x, pos_y, w=0, h=0):
     return pygame.Rect(pos_x, pos_y,image.get_width(),image.get_height())
     
     
+def fade_transition(screen, draw_next, duration_ms=400, fps_clock=None):
+    """Fade the current screen out to black, draw the next scene, fade back in.
+
+    draw_next is a callable that renders the next scene onto ``screen``
+    (without calling pygame.display.update itself).
+    Implements the fading requested in issue #4.
+    """
+    if duration_ms <= 0:
+        draw_next()
+        pygame.display.update()
+        return
+    clock = fps_clock or pygame.time.Clock()
+    overlay = pygame.Surface(screen.get_size())
+    overlay.fill((0, 0, 0))
+    steps = max(1, int(duration_ms / 16))
+    snapshot = screen.copy()
+    for i in range(steps + 1):  # fade out
+        screen.blit(snapshot, (0, 0))
+        overlay.set_alpha(int(255 * i / steps))
+        screen.blit(overlay, (0, 0))
+        pygame.display.update()
+        clock.tick(60)
+    draw_next()
+    snapshot = screen.copy()
+    for i in range(steps + 1):  # fade in
+        screen.blit(snapshot, (0, 0))
+        overlay.set_alpha(int(255 * (1 - i / steps)))
+        screen.blit(overlay, (0, 0))
+        pygame.display.update()
+        clock.tick(60)
+
+
 def _draw_rounded_rect(surface, color, rect, width=0, radius=8):
     try:
         pygame.draw.rect(surface, color, rect, width, border_radius=radius)
