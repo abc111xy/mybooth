@@ -45,20 +45,44 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
     offset = ((bg_w - img_w) // 2, 50)
     background.paste(img, offset)
     
-    # offset of logo on background 
+    # offset of logo on background (clamp/fit into footer if configured coordinates exceed canvas, e.g. demo images)
+    footer_top = offset[1] + img_h
+    footer_h = max(1, bg_h - footer_top)
     if logo is not None:
-        background.paste(logo, (config.get('image_logo_x', 2000), config.get('image_logo_y', 1960)))
+        logo_x = int(config.get('image_logo_x', 2000))
+        logo_y = int(config.get('image_logo_y', 1960))
+        draw_logo = logo
+        if logo_x >= bg_w - 20 or logo_y >= bg_h - 20:
+            max_lw = max(40, int(bg_w * 0.25))
+            max_lh = max(40, int(footer_h * 0.80))
+            lw, lh = draw_logo.size
+            if lw > 0 and lh > 0:
+                ratio = min(max_lw / lw, max_lh / lh, 1.0)
+                if ratio < 1.0:
+                    draw_logo = draw_logo.resize(
+                        (max(1, int(lw * ratio)), max(1, int(lh * ratio))),
+                        getattr(Image, 'LANCZOS', Image.BICUBIC),
+                    )
+            logo_x = bg_w - draw_logo.size[0] - 50
+            logo_y = footer_top + (footer_h - draw_logo.size[1]) // 2
+        background.paste(draw_logo, (logo_x, logo_y), draw_logo)
     
     # add text
-    draw = ImageDraw.Draw(background) 
+    draw = ImageDraw.Draw(background)
+    font_size = int(config.get('image_text_font_size', 100))
+    text_x = int(config.get('image_text_x', 800))
+    text_y = int(config.get('image_text_y', 2050))
+    text_value = config.get('image_text', '')
+    if text_x >= bg_w - 20 or text_y >= bg_h - 20:
+        font_size = max(24, min(font_size, int(footer_h * 0.48)))
+        text_x = 60
+        text_y = footer_top + (footer_h - font_size) // 2
     font = ImageFont.truetype(str(BASE_DIR / "fonts" / config.get('image_text_font', 'DancingScript-Bold.ttf')),
-                              config.get('image_text_font_size', 100))
+                              font_size)
     text_color = tuple(config.get('image_text_color', [179, 161, 85, 255]))
     if len(text_color) > 3:
         text_color = text_color[:3]
-    draw.text((config.get('image_text_x', 800), config.get('image_text_y', 2050)),
-              config.get('image_text', ''), font=font,
-              fill=text_color)
+    draw.text((text_x, text_y), text_value, font=font, fill=text_color)
     pic_time = datetime.datetime.now()    
     
     # save to usb drive if writable, otherwise fall back to internal memory

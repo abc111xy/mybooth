@@ -84,7 +84,7 @@ def countdown_layout(w, h, style='clock'):
         outer_radius = max(38, min(int(96 * scale), int((avail_h - 6) / 2)))
         inner_radius = max(32, int(outer_radius * (120.0 / 126.0)))
         center_y = bottom_top + avail_h // 2
-        font_size = max(44, int(bar_h * 1.45))
+        font_size = max(57, int(bar_h * 1.89))
     else:
         # Variant C: larger preview (~76% height) with the round clock slightly overlapping the bottom edge.
         preview_h = max(140, int(h * 0.76))
@@ -165,6 +165,15 @@ class draw_hud(object):
         self.pic_btn_down = load_image("arrow_down.png", 24, 24)
         self.pic_btn_right = load_image("arrow_down_right.png", 24, 24)
         self._fonts = {}
+        self._icon_power = self._build_power_icon(24, self._TEXT)
+        self._icon_gear = self._build_gear_icon(24, self._ACCENT)
+        self._icon_help = self._build_help_icon(24, self._ACCENT)
+        self._icon_arrow_left = self._build_arrow_icon(22, 'left', self._TEXT)
+        self._icon_arrow_down = self._build_arrow_icon(22, 'down', self._TEXT)
+        self._icon_arrow_right = self._build_arrow_icon(22, 'right', self._TEXT)
+        self._icon_camera = self._build_camera_icon(24, self._TEXT)
+        self._icon_wifi_on = self._build_wifi_icon(24, True)
+        self._icon_wifi_off = self._build_wifi_icon(24, False)
         self.shutdown_rect = pygame.Rect(10, 7, 38, 38)
         self.settings_rect = pygame.Rect(56, 7, 152, 38)
         self.help_rect = pygame.Rect(216, 7, 38, 38)
@@ -471,54 +480,122 @@ class draw_hud(object):
             rect.x + (rect.width - icon.get_width()) // 2,
             rect.y + (rect.height - icon.get_height()) // 2))
 
-    def _draw_power_icon(self, surface, rect, color=(240, 242, 246)):
-        cx, cy = rect.centerx, rect.centery + 1
-        r = 9
-        pygame.draw.arc(surface, color, pygame.Rect(cx - r, cy - r, r * 2, r * 2),
-                        1.05, 5.23, 2)
-        pygame.draw.line(surface, color, (cx, cy - r - 2), (cx, cy - 1), 2)
+    @staticmethod
+    def _hi_surface(size, scale=6):
+        hi = size * scale
+        flags = getattr(pygame, 'SRCALPHA', 0)
+        try:
+            surf = pygame.Surface((hi, hi), flags).convert_alpha()
+        except TypeError:
+            surf = pygame.Surface((hi, hi)).convert_alpha()
+        surf.fill((0, 0, 0, 0))
+        return surf, hi, scale
 
-    def _draw_gear_icon(self, surface, rect, color=(240, 242, 246)):
+    @staticmethod
+    def _finalize_icon(surf, size):
+        return pygame.transform.smoothscale(surf, (size, size))
+
+    def _build_power_icon(self, size, color):
+        surf, hi, s = self._hi_surface(size)
+        cx, cy = hi // 2, int(hi * 0.54)
+        r = int(hi * 0.31)
+        stroke = max(2, int(2.2 * s))
         import math
-        cx, cy = rect.x + 20, rect.centery
-        r_outer = 10
-        r_inner = 7
-        for i in range(8):
-            angle = i * (math.pi / 4.0)
-            x1 = cx + int(round(math.cos(angle) * (r_inner - 1)))
-            y1 = cy + int(round(math.sin(angle) * (r_inner - 1)))
-            x2 = cx + int(round(math.cos(angle) * r_outer))
-            y2 = cy + int(round(math.sin(angle) * r_outer))
-            pygame.draw.line(surface, color, (x1, y1), (x2, y2), 3)
-        pygame.draw.circle(surface, color, (cx, cy), r_inner, 2)
-        pygame.draw.circle(surface, color, (cx, cy), 3, 2)
+        pts = []
+        start_deg, end_deg = -52, 232
+        for deg in range(start_deg, end_deg + 1, 4):
+            rad = math.radians(deg)
+            pts.append((cx + r * math.cos(rad), cy + r * math.sin(rad)))
+        pygame.draw.lines(surf, color, False, pts, stroke)
+        pygame.draw.line(surf, color, (cx, int(hi * 0.14)), (cx, int(hi * 0.48)), stroke)
+        return self._finalize_icon(surf, size)
 
-    def _draw_arrow_icon(self, surface, rect, direction, color=(240, 242, 246)):
-        cx, cy = rect.centerx, rect.centery
+    def _build_gear_icon(self, size, color):
+        import math
+        surf, hi, s = self._hi_surface(size)
+        cx, cy = hi / 2.0, hi / 2.0
+        r_outer = hi * 0.40
+        r_root = hi * 0.30
+        r_hole = hi * 0.14
+        teeth = 8
+        pts = []
+        for i in range(teeth):
+            base = (2.0 * math.pi * i) / teeth
+            step = (2.0 * math.pi) / teeth
+            for frac, rad in (
+                (0.00, r_root),
+                (0.18, r_root),
+                (0.28, r_outer),
+                (0.56, r_outer),
+                (0.66, r_root),
+                (0.84, r_root),
+            ):
+                ang = base + step * frac
+                pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
+        pygame.draw.polygon(surf, color, pts)
+        pygame.draw.circle(surf, (0, 0, 0, 0), (int(round(cx)), int(round(cy))), int(round(r_hole)))
+        return self._finalize_icon(surf, size)
+
+    def _build_help_icon(self, size, color):
+        surf, hi, s = self._hi_surface(size)
+        cx, cy = hi // 2, hi // 2
+        r = int(hi * 0.42)
+        stroke = max(2, int(1.8 * s))
+        pygame.draw.circle(surf, color, (cx, cy), r, stroke)
+        q_font = pygame.font.SysFont('', int(hi * 0.66), bold=True)
+        q_surf = q_font.render('?', True, color)
+        surf.blit(q_surf, ((hi - q_surf.get_width()) // 2, (hi - q_surf.get_height()) // 2 + int(s * 0.2)))
+        return self._finalize_icon(surf, size)
+
+    def _build_arrow_icon(self, size, direction, color):
+        surf, hi, s = self._hi_surface(size)
+        stroke = max(2, int(2.2 * s))
+        cx, cy = hi // 2, hi // 2
         if direction == 'left':
-            pts = [(cx + 6, cy - 6), (cx - 6, cy), (cx + 6, cy + 6)]
+            shaft = ((int(hi * 0.76), cy), (int(hi * 0.26), cy))
+            head = [(int(hi * 0.44), int(hi * 0.28)), (int(hi * 0.24), cy), (int(hi * 0.44), int(hi * 0.72))]
         elif direction == 'right':
-            pts = [(cx - 6, cy - 6), (cx + 6, cy), (cx - 6, cy + 6)]
+            shaft = ((int(hi * 0.24), cy), (int(hi * 0.74), cy))
+            head = [(int(hi * 0.56), int(hi * 0.28)), (int(hi * 0.76), cy), (int(hi * 0.56), int(hi * 0.72))]
         else:  # down
-            pts = [(cx - 6, cy - 4), (cx + 6, cy - 4), (cx, cy + 6)]
-        pygame.draw.polygon(surface, color, pts)
+            shaft = ((cx, int(hi * 0.22)), (cx, int(hi * 0.74)))
+            head = [(int(hi * 0.28), int(hi * 0.56)), (cx, int(hi * 0.76)), (int(hi * 0.72), int(hi * 0.56))]
+        pygame.draw.line(surf, color, shaft[0], shaft[1], stroke)
+        pygame.draw.lines(surf, color, False, head, stroke)
+        return self._finalize_icon(surf, size)
 
-    def _draw_camera_icon(self, surface, rect, color=(240, 242, 246)):
-        body = pygame.Rect(rect.centerx - 10, rect.centery - 5, 20, 13)
-        _draw_rounded_rect(surface, color, body, 2, radius=3)
-        bump = pygame.Rect(rect.centerx - 5, rect.centery - 9, 10, 5)
-        _draw_rounded_rect(surface, color, bump, 2, radius=2)
-        pygame.draw.circle(surface, color, (rect.centerx, rect.centery + 1), 4, 2)
+    def _build_camera_icon(self, size, color):
+        surf, hi, s = self._hi_surface(size)
+        stroke = max(2, int(1.9 * s))
+        body = pygame.Rect(int(hi * 0.12), int(hi * 0.30), int(hi * 0.76), int(hi * 0.50))
+        _draw_rounded_rect(surf, color, body, stroke, radius=int(hi * 0.10))
+        bump_pts = [
+            (int(hi * 0.30), int(hi * 0.31)),
+            (int(hi * 0.38), int(hi * 0.17)),
+            (int(hi * 0.62), int(hi * 0.17)),
+            (int(hi * 0.70), int(hi * 0.31)),
+        ]
+        pygame.draw.lines(surf, color, False, bump_pts, stroke)
+        pygame.draw.circle(surf, color, (hi // 2, int(hi * 0.55)), int(hi * 0.15), stroke)
+        return self._finalize_icon(surf, size)
 
-    def _draw_wifi_icon(self, surface, rect, connected):
-        cx, cy = rect.centerx, rect.centery + 6
+    def _build_wifi_icon(self, size, connected):
+        import math
+        surf, hi, s = self._hi_surface(size)
+        cx, cy = hi / 2.0, hi * 0.72
         color = (240, 242, 246) if connected else (130, 138, 152)
-        for r in (5, 9, 13):
-            pygame.draw.arc(surface, color, pygame.Rect(cx - r, cy - r, r * 2, r * 2),
-                            0.65, 2.49, 2)
-        pygame.draw.circle(surface, color, (cx, cy), 2)
+        stroke = max(2, int(1.9 * s))
+        for frac in (0.19, 0.35, 0.51):
+            r = hi * frac
+            pts = []
+            for deg in range(-132, -47, 4):
+                rad = math.radians(deg)
+                pts.append((cx + math.cos(rad) * r, cy + math.sin(rad) * r))
+            pygame.draw.lines(surf, color, False, pts, stroke)
+        pygame.draw.circle(surf, color, (int(round(cx)), int(round(cy))), max(2, int(hi * 0.065)))
         dot_color = (96, 206, 132) if connected else (224, 92, 82)
-        pygame.draw.circle(surface, dot_color, (rect.right - 7, rect.top + 7), 4)
+        pygame.draw.circle(surf, dot_color, (int(hi * 0.80), int(hi * 0.22)), int(hi * 0.12))
+        return self._finalize_icon(surf, size)
 
     def update(self):
         self._sync_width()
@@ -532,31 +609,29 @@ class draw_hud(object):
         pygame.draw.line(self.s, self._BORDER_COLOR,
                          (0, self.BAR_HEIGHT - 1), (self.w, self.BAR_HEIGHT - 1), 1)
 
-        # Left action buttons (clean vector icons)
+        # Left action buttons (supersampled crisp icons)
         self._draw_button_bg(
             self.s, self.shutdown_rect, self.shutdown_rect.collidepoint(mouse_pos),
             base_color=self._BTN_BG, base_border=self._BTN_BORDER,
             hover_color=(180, 56, 50), hover_border=(255, 140, 130))
-        self._draw_power_icon(self.s, self.shutdown_rect, self._TEXT)
+        self._blit_centered_icon(self._icon_power, self.shutdown_rect)
 
         self._draw_button_bg(
             self.s, self.settings_rect, self.settings_rect.collidepoint(mouse_pos),
             base_color=self._BTN_BG, base_border=self._BTN_BORDER)
-        self._draw_gear_icon(self.s, self.settings_rect, self._ACCENT)
+        self.s.blit(self._icon_gear, (
+            self.settings_rect.x + 10,
+            self.settings_rect.y + (self.settings_rect.height - self._icon_gear.get_height()) // 2))
         settings_surf = self._font(21).render("Einstellungen", True, self._TEXT)
         self.s.blit(settings_surf, (
-            self.settings_rect.x + 38,
+            self.settings_rect.x + 40,
             self.settings_rect.y + (self.settings_rect.height - settings_surf.get_height()) // 2))
 
         help_active = self.help_open or self.help_rect.collidepoint(mouse_pos)
         self._draw_button_bg(
             self.s, self.help_rect, help_active,
             base_color=self._BTN_BG, base_border=self._BTN_BORDER)
-        pygame.draw.circle(self.s, self._ACCENT, self.help_rect.center, 11, 1)
-        help_surf = self._font(22).render("?", True, self._ACCENT)
-        self.s.blit(help_surf, (
-            self.help_rect.x + (self.help_rect.width - help_surf.get_width()) // 2,
-            self.help_rect.y + (self.help_rect.height - help_surf.get_height()) // 2))
+        self._blit_centered_icon(self._icon_help, self.help_rect)
 
         # Center status pills (FPS, STATE, Fotos, Kamera, USB)
         pill_y = (self.BAR_HEIGHT - 34) // 2
@@ -595,24 +670,25 @@ class draw_hud(object):
             cur_x = pill_rect.right + 8
 
         # Right hardware-button simulators (Left=GPIO 22, Down=GPIO 16, Right=GPIO 18)
-        for rect, direction in (
-            (self.gpio_left_rect, 'left'),
-            (self.gpio_down_rect, 'down'),
-            (self.gpio_right_rect, 'right'),
+        for rect, icon in (
+            (self.gpio_left_rect, self._icon_arrow_left),
+            (self.gpio_down_rect, self._icon_arrow_down),
+            (self.gpio_right_rect, self._icon_arrow_right),
         ):
             self._draw_button_bg(
                 self.s, rect, rect.collidepoint(mouse_pos),
                 base_color=self._BTN_BG, base_border=self._BTN_BORDER)
-            self._draw_arrow_icon(self.s, rect, direction, self._TEXT)
+            self._blit_centered_icon(icon, rect)
 
         _draw_rounded_rect(self.s, self._PILL_BG, self.cam_rect, radius=8)
         _draw_rounded_rect(self.s, self._PILL_BORDER, self.cam_rect, 1, radius=8)
-        self._draw_camera_icon(self.s, self.cam_rect, self._TEXT)
+        self._blit_centered_icon(self._icon_camera, self.cam_rect)
 
         self._draw_button_bg(
             self.s, self.wlan_rect, self.wlan_rect.collidepoint(mouse_pos),
             base_color=self._BTN_BG, base_border=self._BTN_BORDER)
-        self._draw_wifi_icon(self.s, self.wlan_rect, self.net.check_connection())
+        wifi_icon = self._icon_wifi_on if self.net.check_connection() else self._icon_wifi_off
+        self._blit_centered_icon(wifi_icon, self.wlan_rect)
         self.object_areas.append(self.wlan_rect.copy())
 
         self.screen.blit(self.s, (0, 0))
