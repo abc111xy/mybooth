@@ -274,7 +274,8 @@ class cam_ctl(object):
                 self.image = pygame.image.fromstring(*self._preview_data)
                 img_width, img_height = self.image.get_size()
                 screen_width, screen_height = screen.get_size()
-                preview_rect = countdown_layout(screen_width, screen_height)['preview_rect']
+                style = self.config.get('countdown_style', 'clock') if isinstance(self.config, dict) else 'clock'
+                preview_rect = countdown_layout(screen_width, screen_height, style)['preview_rect']
                 if img_width > 0 and img_height > 0:
                     fit_scale = min(preview_rect.width / img_width,
                                     preview_rect.height / img_height)

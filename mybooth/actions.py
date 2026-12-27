@@ -80,11 +80,12 @@ class Countdown(object):
     _SUPERSAMPLE = 2
 
     def __init__(self, countdown_time, text_size, pos_w, pos_h, fps, screen,
-                 preview_rect=None):
+                 preview_rect=None, style='clock'):
         pygame.sprite.Sprite.__init__(self)
         self.act_frame = 0
         self.frames = []
         self.screen = screen
+        self.style = style if style in ('clock', 'bar') else 'clock'
         # create the images for the animation
         for x in range(max(0, int(countdown_time)), 0, -1):
             self.frames.append(str(x))
@@ -99,24 +100,18 @@ class Countdown(object):
         self.finished = False
 
         screen_w, screen_h = screen.get_size()
-        margin = max(8, int(min(screen_w, screen_h) * 0.02))
-        if preview_rect is not None:
-            area_top = preview_rect.bottom + margin
-        else:
-            area_top = int(screen_h * 0.63) + margin
-        area_h = max(60, screen_h - area_top - margin)
+        layout = countdown_layout(screen_w, screen_h, self.style)
+        self._bar_rect = layout['bar_rect']
+        self._outer_radius = layout['outer_radius']
+        self._inner_radius = layout['inner_radius']
+        self._center_x = layout['center_x']
+        self._center_y = layout['center_y']
+        font_size = layout['font_size']
 
-        self._outer_radius = max(36, min(140, int(min(screen_w * 0.12, area_h * 0.48))))
-        self._inner_radius = max(30, self._outer_radius - max(4, int(self._outer_radius * 0.05)))
-        self._center_x = screen_w // 2
-        self._center_y = max(
-            self._outer_radius + margin,
-            min(screen_h - self._outer_radius - margin, area_top + area_h // 2),
-        )
-        font_size = max(48, int(self._outer_radius * 1.75))
         self._font = pygame.font.Font(str(FONT_DIR / "Amatic-Bold.ttf"), font_size)
+        text_color = (255, 255, 255) if self.style == 'bar' else (0, 0, 0)
         self._digit_surfaces = {
-            label: self._font.render(label, True, (0, 0, 0))
+            label: self._font.render(label, True, text_color)
             for label in self.frames
         }
         self._bg_rect, self._bg_patch = self._capture_bg_patch(screen)
@@ -131,16 +126,19 @@ class Countdown(object):
             self._draw_clock(screen, 0.0)
 
     def _capture_bg_patch(self, screen):
-        max_w = max((surf.get_width() for surf in self._digit_surfaces.values()), default=0)
-        max_h = max((surf.get_height() for surf in self._digit_surfaces.values()), default=0)
-        half_w = max(self._outer_radius + 6, max_w // 2 + 8)
-        half_h = max(self._outer_radius + 6, max_h // 2 + 8)
-        raw_rect = pygame.Rect(
-            self._center_x - half_w,
-            self._center_y - half_h,
-            half_w * 2,
-            half_h * 2,
-        )
+        if self.style == 'bar':
+            raw_rect = self._bar_rect.inflate(16, 28)
+        else:
+            max_w = max((surf.get_width() for surf in self._digit_surfaces.values()), default=0)
+            max_h = max((surf.get_height() for surf in self._digit_surfaces.values()), default=0)
+            half_w = max(self._outer_radius + 6, max_w // 2 + 8)
+            half_h = max(self._outer_radius + 6, max_h // 2 + 8)
+            raw_rect = pygame.Rect(
+                self._center_x - half_w,
+                self._center_y - half_h,
+                half_w * 2,
+                half_h * 2,
+            )
         screen_rect = screen.get_rect()
         clipped = raw_rect.clip(screen_rect) if hasattr(raw_rect, 'clip') else raw_rect
         try:
@@ -200,6 +198,48 @@ class Countdown(object):
             pygame.draw.polygon(hi_surface, (200, 200, 200, 255), points)
         return self._smoothscale(hi_surface, (diameter, diameter))
 
+    def _draw_rounded_rect(self, surface, color, rect, width=0, radius=10):
+        try:
+            pygame.draw.rect(surface, color, rect, width, border_radius=radius)
+        except TypeError:
+            pygame.draw.rect(surface, color, rect, width)
+
+    def _draw_bar(self, screen, progress):
+        bar = self._bar_rect
+        radius = max(8, bar.height // 2)
+        self._draw_rounded_rect(screen, (38, 42, 52), bar, radius=radius)
+
+        remaining = max(0.0, self.total_time - self.elapsed)
+        if remaining <= 1.2:
+            fill_color = (226, 86, 76)
+        elif remaining <= 2.5:
+            fill_color = (242, 186, 72)
+        else:
+            fill_color = (96, 206, 132)
+
+        fill_w = int(bar.width * progress)
+        if fill_w > 0:
+            fill_rect = pygame.Rect(bar.x, bar.y, max(min(bar.width, fill_w), bar.height), bar.height)
+            fill_rect.width = min(bar.width, max(fill_w, 8))
+            self._draw_rounded_rect(screen, fill_color, fill_rect, radius=radius)
+
+        self._draw_rounded_rect(screen, (220, 224, 232), bar, 2, radius=radius)
+
+        label = self.frames[self.act_frame]
+        if label.strip():
+            self.image = self._digit_surfaces.get(label)
+            if self.image is None:
+                self.image = self._font.render(label, True, (255, 255, 255))
+                self._digit_surfaces[label] = self.image
+            text_x = bar.centerx - self.image.get_width() // 2
+            text_y = bar.centery - self.image.get_height() // 2
+            # Subtle dark shadow for contrast over bright fill colors
+            shadow = self._font.render(label, True, (0, 0, 0))
+            screen.blit(shadow, (text_x + 2, text_y + 2))
+            self.rect = pygame.Rect(text_x, text_y,
+                                    self.image.get_width(), self.image.get_height())
+            screen.blit(self.image, (text_x, text_y))
+
     def _draw_clock(self, screen, progress=None):
         if progress is None:
             progress = (self.act_frame / (len(self.frames) - 1)
@@ -208,6 +248,10 @@ class Countdown(object):
 
         if self._bg_patch is not None:
             screen.blit(self._bg_patch, (self._bg_rect.x, self._bg_rect.y))
+
+        if self.style == 'bar':
+            self._draw_bar(screen, progress)
+            return
 
         outer_half = self._base_clock.get_width() // 2
         screen.blit(self._base_clock,

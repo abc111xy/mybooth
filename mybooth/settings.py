@@ -41,6 +41,7 @@ CATEGORY_KEYS = {
         'start_fullscreen',
         'demo_mode',
         'wait_seconds_before_capture',
+        'countdown_style',
         'pic_save_filename_as_nr',
         'show_picture_index',
         'path_to_pics',
@@ -84,6 +85,7 @@ KEY_LABELS = {
     'start_fullscreen': 'Vollbild beim Start',
     'demo_mode': 'Demo-Modus',
     'wait_seconds_before_capture': 'Countdown-Dauer (Sek.)',
+    'countdown_style': 'Countdown-Stil',
     'pic_save_filename_as_nr': 'Dateiname als Nummer',
     'show_picture_index': 'Bildnummer anzeigen',
     'path_to_pics': 'Speicherpfad (Bilder)',
@@ -122,6 +124,7 @@ KEY_HELP = {
     'start_fullscreen': 'Startet die Fotobox direkt im Vollbildmodus statt im Fenster.',
     'demo_mode': 'Nutzt eine Demo-Kamera ohne physische Kamera/USB und deaktiviert FTP-Uploads.',
     'wait_seconds_before_capture': 'Dauer des Countdowns in Sekunden vor dem Auslösen der Kamera.',
+    'countdown_style': 'Darstellung des Countdowns: Runde Uhr (ragt leicht ins Bild) oder Fortschrittsbalken zwischen Menschen und Fotograf.',
     'pic_save_filename_as_nr': 'Speichert Fotos mit fortlaufender Nummer (z. B. Prinsenhof-1.jpg) statt Uhrzeit.',
     'show_picture_index': 'Blendet die aktuelle Bildnummer unten rechts in der Foto-Vorschau ein.',
     'path_to_pics': 'Lokaler Ordner (relativ zum Benutzerverzeichnis) für Roh- und fertige Fotos.',
@@ -152,7 +155,12 @@ KEY_HELP = {
     'ftp_download_base_url': 'Basis-URL für den Download-Link im QR-Code.',
 }
 
-DROPDOWN_KEYS = frozenset({'image_text_font', 'image_logo'})
+DROPDOWN_KEYS = frozenset({'image_text_font', 'image_logo', 'countdown_style'})
+
+COUNTDOWN_STYLE_LABELS = {
+    'clock': 'Runde Uhr (im Bild)',
+    'bar': 'Fortschrittsbalken',
+}
 
 _KNOWN_KEYS = frozenset(k for keys in CATEGORY_KEYS.values() for k in keys)
 
@@ -294,6 +302,8 @@ class SettingsView:
             return _list_files(FONT_DIR, FONT_EXTENSIONS)
         if key == 'image_logo':
             return [''] + _list_files(IMAGE_DIR, LOGO_EXTENSIONS)
+        if key == 'countdown_style':
+            return ['clock', 'bar']
         return []
 
     @staticmethod
@@ -323,7 +333,7 @@ class SettingsView:
             return width, height
 
     def _keys_for_category(self, category):
-        ordered = [k for k in CATEGORY_KEYS.get(category, ()) if k in self.config]
+        ordered = [k for k in CATEGORY_KEYS.get(category, ()) if k in self.config or k == 'countdown_style']
         if category == 'general':
             for key in self.config.keys():
                 if key not in _KNOWN_KEYS:
@@ -564,7 +574,7 @@ class SettingsView:
                 if row_y + row_height <= y or row_y >= y + available:
                     continue
                 row_rect = pygame.Rect(x, row_y, list_width, row_height)
-                value = self.config[key]
+                value = self.config.get(key, 'clock' if key == 'countdown_style' else '')
                 is_bool = isinstance(value, bool)
                 is_number = isinstance(value, (int, float)) and not is_bool
                 is_editing = self.editing_key == key
@@ -732,6 +742,14 @@ class SettingsView:
                             font_size, val_color,
                             max_width=max(20, value_rect.width - 46 - preview_w),
                         )
+                    elif key == 'countdown_style':
+                        style_label = COUNTDOWN_STYLE_LABELS.get(value, str(value))
+                        self._text(
+                            screen, style_label, value_x + 8,
+                            row_y + (row_height - font_size) // 2 + 2,
+                            font_size, val_color,
+                            max_width=max(20, value_rect.width - 46),
+                        )
                     else:  # image_logo
                         logo_label = shown if value else 'Kein Logo'
                         preview_w = 0
@@ -870,6 +888,14 @@ class SettingsView:
                         opt_rect.y + (opt_rect.height - 20) // 2,
                         20, ACCENT if is_selected else WHITE,
                         max_width=max(40, opt_rect.width - 24 - preview_w),
+                    )
+                elif self.dropdown_key == 'countdown_style':
+                    opt_label = COUNTDOWN_STYLE_LABELS.get(option, str(option))
+                    self._text(
+                        screen, opt_label, opt_rect.x + 12,
+                        opt_rect.y + (opt_rect.height - 20) // 2,
+                        20, ACCENT if is_selected else WHITE,
+                        max_width=max(40, opt_rect.width - 24),
                     )
                 else:  # image_logo
                     text_x = opt_rect.x + 10
@@ -1081,7 +1107,7 @@ class SettingsView:
             if row['plus_rect'] is not None and row['plus_rect'].collidepoint(position):
                 return self._change_value(key, 1 if isinstance(self.config[key], int) else 0.1)
             if row['rect'].collidepoint(position):
-                if isinstance(self.config[key], bool):
+                if isinstance(self.config.get(key), bool):
                     return self._change_value(key)
                 if key in DROPDOWN_KEYS:
                     self.dropdown_key = key

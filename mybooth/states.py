@@ -382,9 +382,11 @@ class StateMachine(object):
             self.camera.stop_preview()
             self.show.screen(self.screen, 'countdown')
             sw, sh = self.screen.get_size()
-            preview_rect = self.show.countdown_preview_rect(sw, sh)
-            focus_y = min(sh - 60, preview_rect.bottom + max(16, int(sh * 0.04)))
-            focus_size = max(28, int(60 * self.show._scale_factor(sw, sh)))
+            style = self.config.get('countdown_style', 'clock')
+            layout = countdown_layout(sw, sh, style)
+            preview_rect = layout['preview_rect']
+            focus_y = min(sh - 56, preview_rect.bottom + max(12, int(sh * 0.025)))
+            focus_size = max(28, int(56 * self.show._scale_factor(sw, sh)))
             draw_text('Kamera fokussiert ...', 'Amatic-Bold.ttf', focus_size,
                       (255, 255, 255), 'center', focus_y, self.screen)
             if not self._start_job('prepare_countdown', self._prepare_countdown):
@@ -466,10 +468,11 @@ class StateMachine(object):
         if preview_active:
             self.objects.append(self.camera)
         sw, sh = self.screen.get_size()
-        preview_rect = self.show.countdown_preview_rect(sw, sh)
+        style = self.config.get('countdown_style', 'clock')
+        preview_rect = countdown_layout(sw, sh, style)['preview_rect']
         self.c_object = Countdown(self.config['wait_seconds_before_capture'],
                                   500, 710, 350, 1, self.screen,
-                                  preview_rect=preview_rect)
+                                  preview_rect=preview_rect, style=style)
         self.objects.append(self.c_object)
         self._countdown_started = True
         return True

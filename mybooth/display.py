@@ -59,26 +59,52 @@ def layout_scale(w, h):
     return min(max(1, w) / 1440.0, max(1, h) / 900.0)
 
 
-def countdown_layout(w, h):
-    """Return resolution-dependent preview rect and countdown circle geometry."""
+def countdown_layout(w, h, style='clock'):
+    """Return resolution-dependent preview rect and countdown geometry."""
     scale = layout_scale(w, h)
     margin_x = max(20, int(w * 0.03))
-    top_y = max(12, int(h * 0.02))
-    bottom_margin = max(12, int(h * 0.02))
-    preview_h = max(120, int(h * 0.60))
-    preview_w = min(max(200, w - 2 * margin_x), int(preview_h * 1.5))
-    preview_rect = pygame.Rect((w - preview_w) // 2, top_y, preview_w, preview_h)
+    top_y = max(10, int(h * 0.015))
+    bottom_margin = max(10, int(h * 0.015))
+    gap = max(8, int(h * 0.015))
 
-    gap = max(10, int(h * 0.02))
-    bottom_top = preview_rect.y + preview_rect.height + gap
-    avail_h = max(80, h - bottom_top - bottom_margin)
-    outer_radius = max(44, min(int(126 * scale), int((avail_h - 8) / 2), int(w * 0.14)))
-    inner_radius = max(36, int(outer_radius * (120.0 / 126.0)))
-    center_y = bottom_top + avail_h // 2
-    font_size = max(44, int(outer_radius * (220.0 / 126.0)))
+    if style == 'bar':
+        preview_h = max(140, int(h * 0.77))
+        preview_w = min(max(200, w - 2 * margin_x), int(preview_h * 1.5))
+        preview_rect = pygame.Rect((w - preview_w) // 2, top_y, preview_w, preview_h)
+
+        bottom_top = preview_rect.bottom + gap
+        avail_h = max(56, h - bottom_top - bottom_margin)
+        bar_left = int(w * 0.27)
+        bar_right = int(w * 0.85)
+        bar_w = max(160, bar_right - bar_left)
+        bar_h = max(28, min(int(58 * scale), avail_h - 14))
+        bar_y = bottom_top + (avail_h - bar_h) // 2
+        bar_rect = pygame.Rect(bar_left, bar_y, bar_w, bar_h)
+
+        outer_radius = max(38, min(int(96 * scale), int((avail_h - 6) / 2)))
+        inner_radius = max(32, int(outer_radius * (120.0 / 126.0)))
+        center_y = bottom_top + avail_h // 2
+        font_size = max(44, int(bar_h * 1.45))
+    else:
+        # Variant C: larger preview (~76% height) with the round clock slightly overlapping the bottom edge.
+        preview_h = max(140, int(h * 0.76))
+        preview_w = min(max(200, w - 2 * margin_x), int(preview_h * 1.5))
+        preview_rect = pygame.Rect((w - preview_w) // 2, top_y, preview_w, preview_h)
+
+        bottom_top = preview_rect.bottom + gap
+        avail_h = max(70, h - bottom_top - bottom_margin)
+        outer_radius = max(48, min(int(120 * scale), int(h * 0.14), int(w * 0.13)))
+        inner_radius = max(40, int(outer_radius * (120.0 / 126.0)))
+        center_y = h - outer_radius - bottom_margin
+        bar_rect = pygame.Rect(int(w * 0.27), h - max(36, int(52 * scale)) - bottom_margin,
+                               max(160, int(w * 0.58)), max(28, int(52 * scale)))
+        font_size = max(48, int(outer_radius * (220.0 / 126.0)))
+
     return {
+        'style': style,
         'scale': scale,
         'preview_rect': preview_rect,
+        'bar_rect': bar_rect,
         'center_x': w // 2,
         'center_y': center_y,
         'outer_radius': outer_radius,
@@ -445,6 +471,55 @@ class draw_hud(object):
             rect.x + (rect.width - icon.get_width()) // 2,
             rect.y + (rect.height - icon.get_height()) // 2))
 
+    def _draw_power_icon(self, surface, rect, color=(240, 242, 246)):
+        cx, cy = rect.centerx, rect.centery + 1
+        r = 9
+        pygame.draw.arc(surface, color, pygame.Rect(cx - r, cy - r, r * 2, r * 2),
+                        1.05, 5.23, 2)
+        pygame.draw.line(surface, color, (cx, cy - r - 2), (cx, cy - 1), 2)
+
+    def _draw_gear_icon(self, surface, rect, color=(240, 242, 246)):
+        import math
+        cx, cy = rect.x + 20, rect.centery
+        r_outer = 10
+        r_inner = 7
+        for i in range(8):
+            angle = i * (math.pi / 4.0)
+            x1 = cx + int(round(math.cos(angle) * (r_inner - 1)))
+            y1 = cy + int(round(math.sin(angle) * (r_inner - 1)))
+            x2 = cx + int(round(math.cos(angle) * r_outer))
+            y2 = cy + int(round(math.sin(angle) * r_outer))
+            pygame.draw.line(surface, color, (x1, y1), (x2, y2), 3)
+        pygame.draw.circle(surface, color, (cx, cy), r_inner, 2)
+        pygame.draw.circle(surface, color, (cx, cy), 3, 2)
+
+    def _draw_arrow_icon(self, surface, rect, direction, color=(240, 242, 246)):
+        cx, cy = rect.centerx, rect.centery
+        if direction == 'left':
+            pts = [(cx + 6, cy - 6), (cx - 6, cy), (cx + 6, cy + 6)]
+        elif direction == 'right':
+            pts = [(cx - 6, cy - 6), (cx + 6, cy), (cx - 6, cy + 6)]
+        else:  # down
+            pts = [(cx - 6, cy - 4), (cx + 6, cy - 4), (cx, cy + 6)]
+        pygame.draw.polygon(surface, color, pts)
+
+    def _draw_camera_icon(self, surface, rect, color=(240, 242, 246)):
+        body = pygame.Rect(rect.centerx - 10, rect.centery - 5, 20, 13)
+        _draw_rounded_rect(surface, color, body, 2, radius=3)
+        bump = pygame.Rect(rect.centerx - 5, rect.centery - 9, 10, 5)
+        _draw_rounded_rect(surface, color, bump, 2, radius=2)
+        pygame.draw.circle(surface, color, (rect.centerx, rect.centery + 1), 4, 2)
+
+    def _draw_wifi_icon(self, surface, rect, connected):
+        cx, cy = rect.centerx, rect.centery + 6
+        color = (240, 242, 246) if connected else (130, 138, 152)
+        for r in (5, 9, 13):
+            pygame.draw.arc(surface, color, pygame.Rect(cx - r, cy - r, r * 2, r * 2),
+                            0.65, 2.49, 2)
+        pygame.draw.circle(surface, color, (cx, cy), 2)
+        dot_color = (96, 206, 132) if connected else (224, 92, 82)
+        pygame.draw.circle(surface, dot_color, (rect.right - 7, rect.top + 7), 4)
+
     def update(self):
         self._sync_width()
         mouse_pos = pygame.mouse.get_pos()
@@ -457,31 +532,28 @@ class draw_hud(object):
         pygame.draw.line(self.s, self._BORDER_COLOR,
                          (0, self.BAR_HEIGHT - 1), (self.w, self.BAR_HEIGHT - 1), 1)
 
-        # Left action buttons
+        # Left action buttons (clean vector icons)
         self._draw_button_bg(
             self.s, self.shutdown_rect, self.shutdown_rect.collidepoint(mouse_pos),
             base_color=self._BTN_BG, base_border=self._BTN_BORDER,
             hover_color=(180, 56, 50), hover_border=(255, 140, 130))
-        self.s.blit(self.pic_shutdown, (
-            self.shutdown_rect.x + (self.shutdown_rect.width - self.pic_shutdown.get_width()) // 2,
-            self.shutdown_rect.y + (self.shutdown_rect.height - self.pic_shutdown.get_height()) // 2))
+        self._draw_power_icon(self.s, self.shutdown_rect, self._TEXT)
 
         self._draw_button_bg(
             self.s, self.settings_rect, self.settings_rect.collidepoint(mouse_pos),
             base_color=self._BTN_BG, base_border=self._BTN_BORDER)
-        self.s.blit(self.pic_settings, (
-            self.settings_rect.x + 8,
-            self.settings_rect.y + (self.settings_rect.height - self.pic_settings.get_height()) // 2))
+        self._draw_gear_icon(self.s, self.settings_rect, self._ACCENT)
         settings_surf = self._font(21).render("Einstellungen", True, self._TEXT)
         self.s.blit(settings_surf, (
-            self.settings_rect.x + 42,
+            self.settings_rect.x + 38,
             self.settings_rect.y + (self.settings_rect.height - settings_surf.get_height()) // 2))
 
         help_active = self.help_open or self.help_rect.collidepoint(mouse_pos)
         self._draw_button_bg(
             self.s, self.help_rect, help_active,
             base_color=self._BTN_BG, base_border=self._BTN_BORDER)
-        help_surf = self._font(26).render("?", True, self._ACCENT)
+        pygame.draw.circle(self.s, self._ACCENT, self.help_rect.center, 11, 1)
+        help_surf = self._font(22).render("?", True, self._ACCENT)
         self.s.blit(help_surf, (
             self.help_rect.x + (self.help_rect.width - help_surf.get_width()) // 2,
             self.help_rect.y + (self.help_rect.height - help_surf.get_height()) // 2))
@@ -523,29 +595,24 @@ class draw_hud(object):
             cur_x = pill_rect.right + 8
 
         # Right hardware-button simulators (Left=GPIO 22, Down=GPIO 16, Right=GPIO 18)
-        for rect, icon in (
-            (self.gpio_left_rect, self.pic_btn_left),
-            (self.gpio_down_rect, self.pic_btn_down),
-            (self.gpio_right_rect, self.pic_btn_right),
+        for rect, direction in (
+            (self.gpio_left_rect, 'left'),
+            (self.gpio_down_rect, 'down'),
+            (self.gpio_right_rect, 'right'),
         ):
             self._draw_button_bg(
                 self.s, rect, rect.collidepoint(mouse_pos),
                 base_color=self._BTN_BG, base_border=self._BTN_BORDER)
-            self._blit_centered_icon(icon, rect)
+            self._draw_arrow_icon(self.s, rect, direction, self._TEXT)
 
         _draw_rounded_rect(self.s, self._PILL_BG, self.cam_rect, radius=8)
         _draw_rounded_rect(self.s, self._PILL_BORDER, self.cam_rect, 1, radius=8)
-        self.s.blit(self.pic_camera, (
-            self.cam_rect.x + (self.cam_rect.width - self.pic_camera.get_width()) // 2,
-            self.cam_rect.y + (self.cam_rect.height - self.pic_camera.get_height()) // 2))
+        self._draw_camera_icon(self.s, self.cam_rect, self._TEXT)
 
         self._draw_button_bg(
             self.s, self.wlan_rect, self.wlan_rect.collidepoint(mouse_pos),
             base_color=self._BTN_BG, base_border=self._BTN_BORDER)
-        wlan_icon = self.pic_wlan_connected if self.net.check_connection() else self.pic_wlan_disconnected
-        self.s.blit(wlan_icon, (
-            self.wlan_rect.x + (self.wlan_rect.width - wlan_icon.get_width()) // 2,
-            self.wlan_rect.y + (self.wlan_rect.height - wlan_icon.get_height()) // 2))
+        self._draw_wifi_icon(self.s, self.wlan_rect, self.net.check_connection())
         self.object_areas.append(self.wlan_rect.copy())
 
         self.screen.blit(self.s, (0, 0))
@@ -609,7 +676,8 @@ class show(object):
         screen.blit(bg, (0, 0))
 
     def countdown_preview_rect(self, w, h):
-        return countdown_layout(w, h)['preview_rect']
+        style = self.config.get('countdown_style', 'clock')
+        return countdown_layout(w, h, style)['preview_rect']
 
     def screen(self, screen, screentype, picture=None, *args):
         w, h = _surface_size(screen)
