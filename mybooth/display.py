@@ -903,29 +903,85 @@ class show(object):
 
         elif screentype == "qr_download":
             self.logger.info("SHOW: qr download")
-            font2 = _make_font("Amatic-Bold.ttf", int(85 * scale))
+            head_font = _make_font("Amatic-Bold.ttf", int(88 * scale))
+            btn_font = _make_font("Amatic-Bold.ttf", int(80 * scale))
+            num_font = _make_font("Amatic-Bold.ttf", int(56 * scale))
+            step_font = _make_font("Amatic-Bold.ttf", int(46 * scale))
             screen.fill((0, 0, 0))
-            qr_size = int(min(320 * scale, h * 0.34))
+
+            text_head = head_font.render("Foto jetzt auf dem Handy speichern", 1, (255, 255, 255))
+            head_y = int(h * 0.03)
+            screen.blit(text_head, ((w - text_head.get_width()) // 2, head_y))
+
+            # Left column: large QR code on white rounded card
+            qr_size = int(min(400 * scale, h * 0.48, w * 0.34))
             qr_code = pygame.image.load(os.getcwd() + "/link.png")
             qr_code = pygame.transform.smoothscale(qr_code, (qr_size, qr_size))
-            qr_y = int(h * 0.13)
-            screen.blit(qr_code, ((w - qr_size) // 2, qr_y))
+            pad = max(12, int(18 * scale))
+            card_size = qr_size + pad * 2
+            qr_card_x = int(w * 0.06)
+            qr_card_y = head_y + text_head.get_height() + int(h * 0.04)
+            qr_card_rect = pygame.Rect(qr_card_x, qr_card_y, card_size, card_size)
+            _draw_rounded_rect(screen, (255, 255, 255), qr_card_rect, radius=16)
+            screen.blit(qr_code, (qr_card_x + pad, qr_card_y + pad))
 
-            text_head = font2.render("Den QR Code jetzt mit einer Handy App einscannen", 1, (255, 255, 255))
-            screen.blit(text_head, ((w - text_head.get_width()) // 2, int(h * 0.02)))
+            # Right column: numbered step-by-step instructions
+            days = self.config.get('ftp_retention_days', 30)
+            steps = (
+                ("1", "QR-Code mit der Handy-Kamera oder einer QR-App scannen."),
+                ("2", "Den angezeigten Link öffnen – dein Foto erscheint im Browser."),
+                ("3", "Wichtig: Das geöffnete Bild auf dem Handy speichern (lange tippen → „Bild sichern / herunterladen“)."),
+                ("4", "Der QR-Code ist nur jetzt sichtbar und später nicht mehr verfügbar!"),
+                ("5", f"Der Download-Link bleibt {days} Tage verfügbar und wird dann automatisch gelöscht."),
+            )
+            text_x = qr_card_rect.right + int(w * 0.05)
+            max_text_w = max(200, w - text_x - int(w * 0.05))
+            badge_size = max(36, int(56 * scale))
+            text_start_x = text_x + badge_size + int(18 * scale)
+            wrap_w = max(160, max_text_w - badge_size - int(18 * scale))
+            cur_y = qr_card_y
 
-            info_y = qr_y + qr_size + int(18 * scale)
-            line_step = int(50 * scale)
-            draw_text("Falls  Sie  keinen  QR-Code  Scanner  haben,  laden  Sie  einen  aus  dem  App  Store  ihres  Handys  herunter",
-                      "Amatic-Bold.ttf", int(46 * scale), (255, 255, 255), "center", info_y, screen)
-            draw_text("Der  QR-Code  muss  jetzt  eingescannt  werden  und  ist  später  nicht  mehr  verfügbar!",
-                      "Amatic-Bold.ttf", int(46 * scale), (255, 255, 255), "center", info_y + line_step, screen)
-            draw_text("Die  Bilder  sind  nur  einige  Tage  als  download  verfügbar  und  werden  dann  automatisch  gelöscht.",
-                      "Amatic-Bold.ttf", int(46 * scale), (255, 255, 255), "center", info_y + line_step * 2, screen)
+            for num, body in steps:
+                # Word-wrap step text to right column width
+                words = body.split()
+                lines = []
+                current = ""
+                for word in words:
+                    candidate = word if not current else current + " " + word
+                    if step_font.size(candidate)[0] <= wrap_w:
+                        current = candidate
+                    else:
+                        if current:
+                            lines.append(current)
+                        current = word
+                if current:
+                    lines.append(current)
 
+                # Highlight step 3 (save image on phone) and step 4 (only available now)
+                badge_color = (255, 196, 86) if num == "3" else (70, 78, 96)
+                badge_text_color = (18, 20, 26) if num == "3" else (255, 255, 255)
+                text_color = (255, 224, 140) if num == "3" else (245, 245, 245)
+
+                badge_rect = pygame.Rect(text_x, cur_y + int(4 * scale), badge_size, badge_size)
+                _draw_rounded_rect(screen, badge_color, badge_rect, radius=badge_size // 2)
+                num_surf = num_font.render(num, 1, badge_text_color)
+                screen.blit(num_surf, (
+                    badge_rect.centerx - num_surf.get_width() // 2,
+                    badge_rect.centery - num_surf.get_height() // 2,
+                ))
+
+                line_y = cur_y
+                line_step = step_font.get_linesize() + int(4 * scale)
+                for line in lines:
+                    screen.blit(step_font.render(line, 1, text_color), (text_start_x, line_y))
+                    line_y += line_step
+
+                cur_y = max(badge_rect.bottom, line_y) + int(22 * scale)
+
+            # Bottom-left action: new photo
             arrow_size = int(125 * scale)
             arrow_left = self._get_scaled('arrow_down_left', self._raw_arrow_down_left, (arrow_size, arrow_size))
-            text_new = font2.render("Neues Foto aufnehmen", 1, (255, 255, 255))
+            text_new = btn_font.render("Neues Foto aufnehmen", 1, (255, 255, 255))
             left_margin = int(w * 0.03)
             screen.blit(text_new, (left_margin, h - arrow_size - text_new.get_height() - int(16 * scale)))
             screen.blit(arrow_left, (left_margin + int(80 * scale), h - arrow_size - int(12 * scale)))

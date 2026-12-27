@@ -1102,13 +1102,12 @@ class SettingsView:
 
         preview_h = 0
         if self.active_category == 'overlay':
-            preview_h = max(170, min(260, int(content_h * 0.36)))
+            preview_h = max(240, min(420, int(content_h * 0.50)))
+            self._draw_overlay_preview(screen, right_x, rows_y, right_w, preview_h)
+            rows_y += preview_h + 14
             rows_h = max(120, rows_h - preview_h - 14)
 
         hovered_help = self._draw_settings_rows(screen, right_x, rows_y, right_w, rows_h)
-
-        if self.active_category == 'overlay' and preview_h > 0:
-            self._draw_overlay_preview(screen, right_x, rows_y + rows_h + 14, right_w, preview_h)
 
         if self.dropdown_key is not None:
             self._draw_dropdown(screen, width, height, mouse_pos)
