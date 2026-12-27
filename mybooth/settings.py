@@ -65,6 +65,8 @@ CATEGORY_KEYS = {
         'focus_enabled',
         'preview_fps',
         'focus_timeout',
+        'camera_width',
+        'camera_height',
     ),
     'ftp': (
         'qr_download_enabled',
@@ -108,6 +110,8 @@ KEY_LABELS = {
     'focus_enabled': 'Autofokus aktiviert',
     'preview_fps': 'Vorschau-FPS',
     'focus_timeout': 'Fokus-Timeout (Sek.)',
+    'camera_width': 'Bildbreite Kamera (px)',
+    'camera_height': 'Bildhöhe Kamera (px)',
     # FTP / QR Code
     'qr_download_enabled': 'QR-Code Download',
     'ftp_server': 'FTP-Server',
@@ -146,6 +150,8 @@ KEY_HELP = {
     'focus_enabled': 'Löst vor dem Foto den Autofokus der Kamera aus.',
     'preview_fps': 'Gewünschte Bildrate der Live-Vorschau während des Countdowns.',
     'focus_timeout': 'Maximale Wartezeit in Sekunden für das Fokussieren und Starten der Vorschau.',
+    'camera_width': 'Breite der Kamerabilder in Pixeln (z. B. 3076). Wird für Demo-Bilder und die Bild-Overlay-Vorschau genutzt.',
+    'camera_height': 'Höhe der Kamerabilder in Pixeln (z. B. 2314). Wird für Demo-Bilder und die Bild-Overlay-Vorschau genutzt.',
     'qr_download_enabled': 'Legt fest, ob Fotos per FTP hochgeladen und per QR-Code heruntergeladen werden können.',
     'ftp_server': 'Hostname oder IP-Adresse des FTP-Servers für den QR-Code-Download.',
     'ftp_user': 'Benutzername für die Anmeldung am FTP-Server.',
@@ -340,7 +346,7 @@ class SettingsView:
             return width, height
 
     def _keys_for_category(self, category):
-        always_show = {'countdown_style', 'qr_download_enabled'}
+        always_show = {'countdown_style', 'qr_download_enabled', 'camera_width', 'camera_height'}
         ordered = [k for k in CATEGORY_KEYS.get(category, ()) if k in self.config or k in always_show]
         if category == 'general':
             for key in self.config.keys():
@@ -586,6 +592,10 @@ class SettingsView:
                     value = self.config.get(key, 'clock')
                 elif key == 'qr_download_enabled':
                     value = self.config.get(key, True)
+                elif key == 'camera_width':
+                    value = self.config.get(key, 3076)
+                elif key == 'camera_height':
+                    value = self.config.get(key, 2314)
                 else:
                     value = self.config[key]
                 is_bool = isinstance(value, bool)
@@ -937,6 +947,102 @@ class SettingsView:
             if hasattr(screen, 'set_clip'):
                 screen.set_clip(prev_clip)
 
+    def _draw_overlay_preview(self, screen, x, y, width, height):
+        card = pygame.Rect(x, y, width, height)
+        _draw_rounded_rect(screen, PANEL, card, radius=12)
+        _draw_rounded_rect(screen, BORDER, card, 1, radius=12)
+
+        try:
+            cam_w = max(100, int(self.config.get('camera_width', 3076)))
+        except (TypeError, ValueError):
+            cam_w = 3076
+        try:
+            cam_h = max(100, int(self.config.get('camera_height', 2314)))
+        except (TypeError, ValueError):
+            cam_h = 2314
+
+        bg_w = cam_w + 100
+        bg_h = cam_h + 330
+
+        self._text(screen, 'Vorschau', x + 16, y + 10, 20, ACCENT)
+        self._text(screen, f'Kamerabild: {cam_w} × {cam_h} px  |  Ausgabe: {bg_w} × {bg_h} px',
+                   x + 110, y + 12, 18, GREY, max_width=max(40, width - 126))
+
+        avail_x = x + 16
+        avail_y = y + 38
+        avail_w = max(80, width - 32)
+        avail_h = max(60, height - 50)
+
+        scale = min(avail_w / bg_w, avail_h / bg_h)
+        canvas_w = max(1, int(round(bg_w * scale)))
+        canvas_h = max(1, int(round(bg_h * scale)))
+        canvas_x = avail_x + (avail_w - canvas_w) // 2
+        canvas_y = avail_y + (avail_h - canvas_h) // 2
+        canvas_rect = pygame.Rect(canvas_x, canvas_y, canvas_w, canvas_h)
+
+        # Shadow + white print background
+        _draw_rounded_rect(screen, (10, 12, 16), canvas_rect.move(0, 3), radius=3)
+        pygame.draw.rect(screen, (255, 255, 255), canvas_rect)
+        pygame.draw.rect(screen, (140, 148, 164), canvas_rect, 1)
+
+        # Photo placeholder inside white border (matches process_pic offset = (50, 50))
+        photo_rect = pygame.Rect(
+            canvas_x + int(round(50 * scale)),
+            canvas_y + int(round(50 * scale)),
+            max(1, int(round(cam_w * scale))),
+            max(1, int(round(cam_h * scale))),
+        )
+        pygame.draw.rect(screen, (52, 90, 150), photo_rect)
+        pygame.draw.line(screen, (78, 118, 178), photo_rect.topleft, photo_rect.bottomright, 1)
+        pygame.draw.line(screen, (78, 118, 178), photo_rect.topright, photo_rect.bottomleft, 1)
+        lbl = self._font(18).render(f'{cam_w} × {cam_h}', True, (220, 232, 250))
+        if lbl.get_width() < photo_rect.width - 8 and lbl.get_height() < photo_rect.height - 8:
+            screen.blit(lbl, (photo_rect.centerx - lbl.get_width() // 2,
+                              photo_rect.centery - lbl.get_height() // 2))
+
+        prev_clip = screen.get_clip() if hasattr(screen, 'get_clip') and hasattr(screen, 'set_clip') else None
+        if hasattr(screen, 'set_clip'):
+            screen.set_clip(canvas_rect)
+
+        try:
+            # Logo preview at scaled configured position
+            logo_name = str(self.config.get('image_logo', '') or '').strip()
+            if logo_name and logo_name.lower() not in ('none', 'kein logo'):
+                logo_path = LOGO_DIR / logo_name
+                if not logo_path.is_file():
+                    logo_path = IMAGE_DIR / logo_name
+                if logo_path.is_file():
+                    try:
+                        logo_raw = pygame.image.load(str(logo_path))
+                        if pygame.display.get_surface() is not None:
+                            logo_raw = logo_raw.convert_alpha()
+                        lw = max(1, int(round(logo_raw.get_width() * scale)))
+                        lh = max(1, int(round(logo_raw.get_height() * scale)))
+                        logo_scaled = pygame.transform.smoothscale(logo_raw, (lw, lh))
+                        lx = canvas_x + int(round(int(self.config.get('image_logo_x', 2000)) * scale))
+                        ly = canvas_y + int(round(int(self.config.get('image_logo_y', 1960)) * scale))
+                        screen.blit(logo_scaled, (lx, ly))
+                    except Exception:
+                        pass
+
+            # Text preview at scaled configured position/font/color
+            text_val = str(self.config.get('image_text', ''))
+            if text_val:
+                try:
+                    raw_size = int(self.config.get('image_text_font_size', 100))
+                except (TypeError, ValueError):
+                    raw_size = 100
+                scaled_size = max(8, int(round(raw_size * scale)))
+                font_name = str(self.config.get('image_text_font', ''))
+                pfont = self._preview_font(font_name, scaled_size) or self._font(scaled_size)
+                rgb = _parse_color(self.config.get('image_text_color')) or (0, 0, 0)
+                tx = canvas_x + int(round(int(self.config.get('image_text_x', 800)) * scale))
+                ty = canvas_y + int(round(int(self.config.get('image_text_y', 2050)) * scale))
+                screen.blit(pfont.render(text_val, True, rgb), (tx, ty))
+        finally:
+            if hasattr(screen, 'set_clip'):
+                screen.set_clip(prev_clip)
+
     def _draw_confirmation(self, screen, width, height):
         overlay_w = min(620, width - 40)
         overlay_h = 250
@@ -994,7 +1100,15 @@ class SettingsView:
             self._refresh_rect = None
             self._delete_rect = None
 
+        preview_h = 0
+        if self.active_category == 'overlay':
+            preview_h = max(170, min(260, int(content_h * 0.36)))
+            rows_h = max(120, rows_h - preview_h - 14)
+
         hovered_help = self._draw_settings_rows(screen, right_x, rows_y, right_w, rows_h)
+
+        if self.active_category == 'overlay' and preview_h > 0:
+            self._draw_overlay_preview(screen, right_x, rows_y + rows_h + 14, right_w, preview_h)
 
         if self.dropdown_key is not None:
             self._draw_dropdown(screen, width, height, mouse_pos)
@@ -1017,7 +1131,12 @@ class SettingsView:
 
     def _start_edit(self, key):
         self.editing_key = key
-        value = self.config[key]
+        if key == 'camera_width':
+            value = self.config.get(key, 3076)
+        elif key == 'camera_height':
+            value = self.config.get(key, 2314)
+        else:
+            value = self.config[key]
         if isinstance(value, (dict, list)):
             self.edit_text = json.dumps(value, ensure_ascii=False)
         else:
@@ -1032,7 +1151,12 @@ class SettingsView:
             self.editing_key = None
             self.edit_text = ''
             return True
-        original = self.config[key]
+        if key == 'camera_width':
+            original = self.config.get(key, 3076)
+        elif key == 'camera_height':
+            original = self.config.get(key, 2314)
+        else:
+            original = self.config[key]
         try:
             if isinstance(original, bool):
                 raise ValueError('boolean')
@@ -1056,6 +1180,10 @@ class SettingsView:
     def _change_value(self, key, delta=0):
         if key == 'qr_download_enabled':
             value = bool(self.config.get(key, True))
+        elif key == 'camera_width':
+            value = int(self.config.get(key, 3076))
+        elif key == 'camera_height':
+            value = int(self.config.get(key, 2314))
         else:
             value = self.config[key]
         if isinstance(value, bool):
@@ -1119,9 +1247,11 @@ class SettingsView:
         for row in self.rows:
             key = row['key']
             if row['minus_rect'] is not None and row['minus_rect'].collidepoint(position):
-                return self._change_value(key, -1 if isinstance(self.config[key], int) else -0.1)
+                cur_val = self.config.get(key, 3076 if key == 'camera_width' else (2314 if key == 'camera_height' else 0))
+                return self._change_value(key, -1 if isinstance(cur_val, int) else -0.1)
             if row['plus_rect'] is not None and row['plus_rect'].collidepoint(position):
-                return self._change_value(key, 1 if isinstance(self.config[key], int) else 0.1)
+                cur_val = self.config.get(key, 3076 if key == 'camera_width' else (2314 if key == 'camera_height' else 0))
+                return self._change_value(key, 1 if isinstance(cur_val, int) else 0.1)
             if row['rect'].collidepoint(position):
                 if key == 'qr_download_enabled' or isinstance(self.config.get(key), bool):
                     return self._change_value(key)

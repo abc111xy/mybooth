@@ -48,9 +48,18 @@ class DemoCamera:
             date_folder = os.path.normpath(os.path.join(store_to, now.strftime('%d.%m.%y')))
             os.makedirs(date_folder, exist_ok=True)
             target = os.path.normpath(os.path.join(date_folder, now.strftime('%H-%M-%S') + '.jpg'))
-            image = Image.new('RGB', (1280, 720), (45, 85, 150))
+            try:
+                cam_w = max(320, int(self.config.get('camera_width', 3076)))
+            except (TypeError, ValueError):
+                cam_w = 3076
+            try:
+                cam_h = max(240, int(self.config.get('camera_height', 2314)))
+            except (TypeError, ValueError):
+                cam_h = 2314
+            image = Image.new('RGB', (cam_w, cam_h), (45, 85, 150))
             draw = ImageDraw.Draw(image)
-            draw.text((50, 50), 'mybooth DEMO', fill=(255, 255, 255))
+            draw.rectangle([(16, 16), (cam_w - 17, cam_h - 17)], outline=(120, 160, 220), width=4)
+            draw.text((50, 50), f'mybooth DEMO ({cam_w}x{cam_h})', fill=(255, 255, 255))
             image.save(target, 'JPEG')
             return target
         except Exception as exc:
