@@ -248,7 +248,9 @@ try:
             if ((sm.active_state == "show_pic" or sm.active_state == "qr_download") and event.type==USEREVENT and event.button==22):
                 sm.activate("main")
 
-            if (sm.active_state == "show_pic" and netctl.check_connection() and event.type==USEREVENT and event.button==16):
+            if (sm.active_state == "show_pic" and netctl.check_connection() and
+                    config.get("qr_download_enabled", True) and
+                    event.type == USEREVENT and event.button == 16):
                 sm.activate("upload")
 
             if (sm.active_state == "main") and ((event.type == KEYDOWN and event.key == K_RETURN) or (event.type==USEREVENT and event.button==16)):

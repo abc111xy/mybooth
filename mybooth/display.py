@@ -802,7 +802,7 @@ class show(object):
             screen.blit(arrow, ((w - arrow_size) // 2, h - arrow_size - int(20 * scale)))
             text_main = font2.render("Foto  aufnehmen", 1, (255, 255, 255))
             screen.blit(text_main, ((w - text_main.get_width()) // 2, (h - text_main.get_height()) // 2))
-            if len(args) > 0 and args[0] == "onlyqr":
+            if len(args) > 0 and args[0] == "onlyqr" and self.config.get("qr_download_enabled", True):
                 draw_text(
                     "Sie  benötigen  eine  QR-Code  Scanner  App  auf  ihrem  Handy  um  die  Bilder  herunter  zu  laden!",
                     "Amatic-Bold.ttf", int(46 * scale), (255, 165, 9), "center", int(h * 0.12), screen)
@@ -880,7 +880,7 @@ class show(object):
             screen.blit(text_new, (left_margin, label_y))
             screen.blit(arrow_left, (left_margin + int(80 * scale), h - arrow_size - int(12 * scale)))
 
-            if self.net.check_connection():
+            if self.net.check_connection() and self.config.get("qr_download_enabled", True):
                 arrow_down = self._get_scaled('arrow_down', self._raw_arrow_down, (arrow_size, arrow_size))
                 text_dl = font2.render("Foto  runterladen", 1, (255, 255, 255))
                 screen.blit(text_dl, (w // 2, label_y))

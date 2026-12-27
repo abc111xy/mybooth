@@ -274,6 +274,9 @@ class StateMachine(object):
         return True
 
     def _upload_picture(self):
+        if not self.config.get('qr_download_enabled', True):
+            self.logger.info('UPLOAD: disabled via qr_download_enabled')
+            return False
         if self.config.get('demo_mode'):
             self.logger.warning('UPLOAD: disabled in demo mode')
             return False
@@ -393,6 +396,9 @@ class StateMachine(object):
                 self.activate('error')
 
         elif state == 'upload':
+            if not self.config.get('qr_download_enabled', True):
+                self.logger.info('UPLOAD: skipped (QR-Code Download disabled)')
+                return self.activate('main')
             self.active_state = 'upload'
             self.show.screen(self.screen, 'upload')
             if not self._start_job('upload', self._upload_picture):

@@ -11,6 +11,7 @@ from mybooth.utils import write_config
 BASE_DIR = Path(__file__).resolve().parent.parent
 FONT_DIR = BASE_DIR / 'fonts'
 IMAGE_DIR = BASE_DIR / 'images'
+LOGO_DIR = IMAGE_DIR / 'logos'
 FONT_EXTENSIONS = frozenset({'.ttf', '.otf'})
 LOGO_EXTENSIONS = frozenset({'.png', '.jpg', '.jpeg', '.bmp', '.webp', '.gif'})
 
@@ -30,9 +31,9 @@ BTN_ACTIVE = (66, 74, 92)
 
 CATEGORIES = (
     ('general', 'Grundeinstellungen'),
-    ('overlay', 'Overlay'),
+    ('overlay', 'Bild-Overlay'),
     ('camera', 'Kamera'),
-    ('ftp', 'FTP'),
+    ('ftp', 'QR Code / FTP'),
 )
 
 CATEGORY_KEYS = {
@@ -66,6 +67,7 @@ CATEGORY_KEYS = {
         'focus_timeout',
     ),
     'ftp': (
+        'qr_download_enabled',
         'ftp_server',
         'ftp_user',
         'ftp_pwd',
@@ -106,7 +108,8 @@ KEY_LABELS = {
     'focus_enabled': 'Autofokus aktiviert',
     'preview_fps': 'Vorschau-FPS',
     'focus_timeout': 'Fokus-Timeout (Sek.)',
-    # FTP
+    # FTP / QR Code
+    'qr_download_enabled': 'QR-Code Download',
     'ftp_server': 'FTP-Server',
     'ftp_user': 'Benutzername',
     'ftp_pwd': 'Passwort',
@@ -143,6 +146,7 @@ KEY_HELP = {
     'focus_enabled': 'Löst vor dem Foto den Autofokus der Kamera aus.',
     'preview_fps': 'Gewünschte Bildrate der Live-Vorschau während des Countdowns.',
     'focus_timeout': 'Maximale Wartezeit in Sekunden für das Fokussieren und Starten der Vorschau.',
+    'qr_download_enabled': 'Legt fest, ob Fotos per FTP hochgeladen und per QR-Code heruntergeladen werden können.',
     'ftp_server': 'Hostname oder IP-Adresse des FTP-Servers für den QR-Code-Download.',
     'ftp_user': 'Benutzername für die Anmeldung am FTP-Server.',
     'ftp_pwd': 'Passwort für die Anmeldung am FTP-Server.',
@@ -282,7 +286,10 @@ class SettingsView:
         cache_key = (str(filename), max_w, max_h)
         if cache_key not in self._logo_thumbs:
             try:
-                raw = pygame.image.load(str(IMAGE_DIR / str(filename)))
+                logo_path = LOGO_DIR / str(filename)
+                if not logo_path.is_file():
+                    logo_path = IMAGE_DIR / str(filename)
+                raw = pygame.image.load(str(logo_path))
                 if pygame.display.get_surface() is not None:
                     raw = raw.convert_alpha()
                 rw, rh = raw.get_size()
@@ -301,7 +308,7 @@ class SettingsView:
         if key == 'image_text_font':
             return _list_files(FONT_DIR, FONT_EXTENSIONS)
         if key == 'image_logo':
-            return [''] + _list_files(IMAGE_DIR, LOGO_EXTENSIONS)
+            return [''] + _list_files(LOGO_DIR, LOGO_EXTENSIONS)
         if key == 'countdown_style':
             return ['clock', 'bar']
         return []
@@ -333,7 +340,8 @@ class SettingsView:
             return width, height
 
     def _keys_for_category(self, category):
-        ordered = [k for k in CATEGORY_KEYS.get(category, ()) if k in self.config or k == 'countdown_style']
+        always_show = {'countdown_style', 'qr_download_enabled'}
+        ordered = [k for k in CATEGORY_KEYS.get(category, ()) if k in self.config or k in always_show]
         if category == 'general':
             for key in self.config.keys():
                 if key not in _KNOWN_KEYS:
@@ -574,7 +582,12 @@ class SettingsView:
                 if row_y + row_height <= y or row_y >= y + available:
                     continue
                 row_rect = pygame.Rect(x, row_y, list_width, row_height)
-                value = self.config.get(key, 'clock' if key == 'countdown_style' else '')
+                if key == 'countdown_style':
+                    value = self.config.get(key, 'clock')
+                elif key == 'qr_download_enabled':
+                    value = self.config.get(key, True)
+                else:
+                    value = self.config[key]
                 is_bool = isinstance(value, bool)
                 is_number = isinstance(value, (int, float)) and not is_bool
                 is_editing = self.editing_key == key
@@ -1041,7 +1054,10 @@ class SettingsView:
         return True
 
     def _change_value(self, key, delta=0):
-        value = self.config[key]
+        if key == 'qr_download_enabled':
+            value = bool(self.config.get(key, True))
+        else:
+            value = self.config[key]
         if isinstance(value, bool):
             new_value = not value
         elif isinstance(value, int):
@@ -1107,7 +1123,7 @@ class SettingsView:
             if row['plus_rect'] is not None and row['plus_rect'].collidepoint(position):
                 return self._change_value(key, 1 if isinstance(self.config[key], int) else 0.1)
             if row['rect'].collidepoint(position):
-                if isinstance(self.config.get(key), bool):
+                if key == 'qr_download_enabled' or isinstance(self.config.get(key), bool):
                     return self._change_value(key)
                 if key in DROPDOWN_KEYS:
                     self.dropdown_key = key

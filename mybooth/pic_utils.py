@@ -19,7 +19,9 @@ def process_pic(path_to_pics, pic_file, logger, pic_nr, config):
     logo_name = str(config.get('image_logo', 'logo.jpg') or '').strip()
     logo = None
     if logo_name and logo_name.lower() not in ('none', 'kein logo'):
-        logo_path = str(BASE_DIR / "images" / logo_name)
+        logo_path = str(BASE_DIR / "images" / "logos" / logo_name)
+        if not os.path.isfile(logo_path):
+            logo_path = str(BASE_DIR / "images" / logo_name)
         if os.path.isfile(logo_path):
             with Image.open(logo_path) as logo_src:
                 logo = logo_src.convert("RGBA")
